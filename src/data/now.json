@@ -1,0 +1,19 @@
+{
+  "updated": "2026-12-24",
+  "items": [
+    {
+      "label": "网站架构",
+      "text": "把个人站从空白模板重构成支持交互组件与多 AI 发布的静态工作台。",
+      "href": "/writing/building-this-site/"
+    },
+    {
+      "label": "工具打磨",
+      "text": "继续完善 2233 万事达卡选号顾问的评分解释与尾号推算体验。",
+      "href": "/projects/card-helper/"
+    },
+    {
+      "label": "AI 连通",
+      "text": "规划统一的远程 MCP 层，让 Vault 共享记忆库和个人网站共用一套读写协议。"
+    }
+  ]
+}

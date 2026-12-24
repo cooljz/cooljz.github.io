@@ -1,0 +1,65 @@
+---
+import BaseHead from '../components/BaseHead.astro';
+import CommandPalette from '../components/CommandPalette.astro';
+import Footer from '../components/Footer.astro';
+import Header from '../components/Header.astro';
+
+interface Props {
+	title: string;
+	description: string;
+	ogImage?: string;
+	canonicalPath?: string;
+}
+
+const { title, description, ogImage, canonicalPath } = Astro.props;
+---
+
+<!doctype html>
+<html lang="zh-CN">
+	<head>
+		<BaseHead
+			title={title}
+			description={description}
+			ogImage={ogImage}
+			canonicalPath={canonicalPath}
+		/>
+	</head>
+	<body>
+		<Header />
+		<main>
+			<slot />
+		</main>
+		<Footer />
+		<CommandPalette />
+
+		<script>
+			function enhanceCodeBlocks() {
+				document.querySelectorAll('.prose pre').forEach((pre) => {
+					if (pre.querySelector('.code-copy-btn')) return;
+					const btn = document.createElement('button');
+					btn.type = 'button';
+					btn.className = 'code-copy-btn';
+					btn.textContent = '复制';
+					btn.addEventListener('click', async () => {
+						const code = pre.querySelector('code')?.textContent ?? pre.textContent ?? '';
+						try {
+							await navigator.clipboard.writeText(code);
+							btn.textContent = '已复制';
+							btn.dataset.copied = 'true';
+							setTimeout(() => {
+								btn.textContent = '复制';
+								delete btn.dataset.copied;
+							}, 1400);
+						} catch {
+							btn.textContent = '失败';
+						}
+					});
+					pre.appendChild(btn);
+				});
+			}
+
+			enhanceCodeBlocks();
+			document.addEventListener('astro:page-load', enhanceCodeBlocks);
+		</script>
+	</body>
+</html>

@@ -1,0 +1,351 @@
+---
+import FormattedDate from '../../components/FormattedDate.astro';
+import { EPISTEMIC_LABELS, KIND_LABELS } from '../../consts';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { estimateReadingMinutes, getPublishedWriting } from '../../lib/content';
+
+const posts = await getPublishedWriting();
+const allTags = [...new Set(posts.flatMap((p) => p.data.tags))].sort();
+const kinds = ['all', 'essay', 'note', 'log', 'experiment'] as const;
+---
+
+<BaseLayout
+	title="文章"
+	description="长文、笔记、折腾日志与阶段性实验记录。"
+	ogImage="/og/home.png"
+>
+	<header class="page-head">
+		<div>
+			<div class="mono page-eyebrow">WRITING / {posts.length} 篇</div>
+			<h1>文章与记录</h1>
+			<p class="page-sub">
+				按形态分为长文、笔记、折腾日志与实验；每篇都会标注结论的验证状态，区分实测结论与阶段判断。
+			</p>
+		</div>
+		<div class="epistemic-legend mono">
+			{
+				Object.entries(EPISTEMIC_LABELS).map(([key, info]) => (
+					<span class="legend-chip" title={info.hint}>
+						<span
+							class:list={[
+								'led',
+								key === 'verified' ? 'led--signal' : key === 'unverified' ? 'led--accent' : '',
+							]}
+						/>
+						{info.label}
+					</span>
+				))
+			}
+		</div>
+	</header>
+
+	<div class="filter-bar" data-writing-filters>
+		<div class="filter-group" role="group" aria-label="按类型筛选">
+			{
+				kinds.map((k) => (
+					<button
+						type="button"
+						class:list={['filter-pill', { 'is-active': k === 'all' }]}
+						data-filter-kind={k}
+					>
+						{k === 'all' ? '全部' : KIND_LABELS[k]}
+					</button>
+				))
+			}
+		</div>
+		{
+			allTags.length > 0 && (
+				<div class="filter-tags mono" role="group" aria-label="按标签筛选">
+					{allTags.map((tag) => (
+						<button type="button" class="tag filter-tag" data-filter-tag={tag}>
+							#{tag}
+						</button>
+					))}
+				</div>
+			)
+		}
+	</div>
+
+	<ol class="ledger" data-writing-list>
+		{
+			posts.map((post) => {
+				const ep = EPISTEMIC_LABELS[post.data.epistemic];
+				const mins = estimateReadingMinutes(post.body);
+				return (
+					<li
+						class="ledger-row"
+						data-kind={post.data.kind}
+						data-tags={post.data.tags.join(',')}
+					>
+						<div class="ledger-meta mono">
+							<FormattedDate date={post.data.pubDate} />
+							<span class="read-time">{mins} min</span>
+						</div>
+						<div class="ledger-main">
+							<div class="ledger-title-line">
+								<a href={`/writing/${post.id}/`} class="ledger-title">
+									{post.data.title}
+								</a>
+								<span class="ledger-badges">
+									<span class="badge">{KIND_LABELS[post.data.kind] ?? post.data.kind}</span>
+									{ep && (
+										<span
+											class:list={[
+												'badge',
+												post.data.epistemic === 'verified'
+													? 'badge--signal'
+													: post.data.epistemic === 'unverified'
+														? 'badge--accent'
+														: '',
+											]}
+											title={ep.hint}
+										>
+											{ep.label}
+										</span>
+									)}
+								</span>
+							</div>
+							<p class="ledger-desc">{post.data.description}</p>
+							{post.data.tags.length > 0 && (
+								<div class="row-tags mono">
+									{post.data.tags.map((tag) => (
+										<span>#{tag}</span>
+									))}
+								</div>
+							)}
+						</div>
+					</li>
+				);
+			})
+		}
+	</ol>
+	<p class="empty-filter" data-empty-filter hidden>当前筛选条件下没有文章。</p>
+</BaseLayout>
+
+<style>
+	.page-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: 1rem 2rem;
+		padding-bottom: 1.5rem;
+		margin-bottom: 1.5rem;
+		border-bottom: 1px solid var(--border);
+	}
+
+	.page-eyebrow {
+		font-size: 0.76rem;
+		color: var(--ink-faint);
+		letter-spacing: 0.05em;
+		margin-bottom: 0.35rem;
+	}
+
+	.page-head h1 {
+		margin: 0;
+		font-size: 1.75rem;
+		letter-spacing: -0.02em;
+	}
+
+	.page-sub {
+		margin: 0.45rem 0 0;
+		max-width: 58ch;
+		font-size: 0.93rem;
+		color: var(--ink-muted);
+	}
+
+	.epistemic-legend {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.65rem;
+		font-size: 0.74rem;
+		color: var(--ink-muted);
+	}
+
+	.legend-chip {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+	}
+
+	.filter-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem 1.25rem;
+		margin-bottom: 1.25rem;
+	}
+
+	.filter-group,
+	.filter-tags {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+	}
+
+	.filter-pill {
+		padding: 0.28rem 0.68rem;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-sm);
+		background: var(--bg-elevated);
+		color: var(--ink-muted);
+		font-size: 0.83rem;
+		cursor: pointer;
+	}
+
+	.filter-pill:hover {
+		border-color: var(--border-strong);
+		color: var(--ink);
+	}
+
+	.filter-pill.is-active {
+		background: var(--ink);
+		border-color: var(--ink);
+		color: var(--bg);
+	}
+
+	.filter-tag {
+		cursor: pointer;
+	}
+
+	.filter-tag.is-active {
+		border-color: var(--accent);
+		background: var(--accent-soft);
+		color: var(--accent);
+	}
+
+	.ledger {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+	}
+
+	.ledger-row {
+		display: grid;
+		grid-template-columns: 120px minmax(0, 1fr);
+		gap: 0.45rem 1.25rem;
+		padding: 1rem 0;
+		border-bottom: 1px solid var(--border);
+	}
+
+	.ledger-row[hidden] {
+		display: none;
+	}
+
+	.ledger-meta {
+		display: flex;
+		flex-direction: column;
+		gap: 0.2rem;
+		font-size: 0.8rem;
+		color: var(--ink-faint);
+		padding-top: 0.14rem;
+	}
+
+	.read-time {
+		font-size: 0.73rem;
+	}
+
+	.ledger-title-line {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0.45rem 0.7rem;
+	}
+
+	.ledger-title {
+		font-size: 1.06rem;
+		font-weight: 600;
+		text-decoration: none;
+	}
+
+	.ledger-title:hover {
+		color: var(--accent);
+	}
+
+	.ledger-badges {
+		display: inline-flex;
+		gap: 0.35rem;
+	}
+
+	.ledger-desc {
+		margin: 0.32rem 0 0;
+		font-size: 0.9rem;
+		color: var(--ink-muted);
+	}
+
+	.row-tags {
+		margin-top: 0.42rem;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		font-size: 0.74rem;
+		color: var(--ink-faint);
+	}
+
+	.empty-filter {
+		padding: 2rem 0;
+		color: var(--ink-faint);
+		font-size: 0.92rem;
+	}
+
+	@media (max-width: 640px) {
+		.ledger-row {
+			grid-template-columns: 1fr;
+			gap: 0.25rem;
+		}
+		.ledger-meta {
+			flex-direction: row;
+			gap: 0.75rem;
+		}
+	}
+</style>
+
+<script>
+	function bindWritingFilters() {
+		const bar = document.querySelector('[data-writing-filters]');
+		const list = document.querySelector('[data-writing-list]');
+		const empty = document.querySelector('[data-empty-filter]') as HTMLElement | null;
+		if (!bar || !list || bar.getAttribute('data-bound')) return;
+		bar.setAttribute('data-bound', '1');
+
+		let activeKind = 'all';
+		let activeTag = '';
+
+		function apply() {
+			let shown = 0;
+			list.querySelectorAll('.ledger-row').forEach((row) => {
+				const el = row as HTMLElement;
+				const kind = el.dataset.kind || '';
+				const tags = (el.dataset.tags || '').split(',').filter(Boolean);
+				const okKind = activeKind === 'all' || kind === activeKind;
+				const okTag = !activeTag || tags.includes(activeTag);
+				el.hidden = !(okKind && okTag);
+				if (!el.hidden) shown++;
+			});
+			if (empty) empty.hidden = shown > 0;
+		}
+
+		bar.querySelectorAll('[data-filter-kind]').forEach((btn) => {
+			btn.addEventListener('click', () => {
+				activeKind = btn.getAttribute('data-filter-kind') || 'all';
+				bar.querySelectorAll('[data-filter-kind]').forEach((b) => b.classList.toggle('is-active', b === btn));
+				apply();
+			});
+		});
+
+		bar.querySelectorAll('[data-filter-tag]').forEach((btn) => {
+			btn.addEventListener('click', () => {
+				const tag = btn.getAttribute('data-filter-tag') || '';
+				activeTag = activeTag === tag ? '' : tag;
+				bar.querySelectorAll('[data-filter-tag]').forEach((b) =>
+					b.classList.toggle('is-active', b.getAttribute('data-filter-tag') === activeTag)
+				);
+				apply();
+			});
+		});
+	}
+
+	bindWritingFilters();
+	document.addEventListener('astro:page-load', bindWritingFilters);
+</script>

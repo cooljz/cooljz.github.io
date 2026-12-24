@@ -1,0 +1,431 @@
+---
+---
+
+<div class="palette-backdrop" id="cmd-palette" hidden aria-hidden="true">
+	<div class="palette-dialog" role="dialog" aria-modal="true" aria-label="站内检索与快捷指令">
+		<div class="palette-input-row">
+			<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+				<circle cx="11" cy="11" r="7" />
+				<path d="m20 20-3.5-3.5" />
+			</svg>
+			<input
+				type="text"
+				id="cmd-input"
+				class="palette-input"
+				placeholder="搜索文章、项目、标签，或输入命令…"
+				autocomplete="off"
+				spellcheck="false"
+			/>
+			<kbd class="palette-esc">ESC</kbd>
+		</div>
+		<div class="palette-results" id="cmd-results" role="listbox"></div>
+		<div class="palette-foot mono">
+			<span>↑↓ 选择</span>
+			<span>↵ 打开</span>
+			<span id="cmd-status">就绪</span>
+		</div>
+	</div>
+</div>
+
+<style>
+	.palette-backdrop {
+		position: fixed;
+		inset: 0;
+		z-index: 100;
+		background: var(--backdrop);
+		display: grid;
+		place-items: start center;
+		padding: min(14vh, 110px) 1rem 2rem;
+	}
+
+	.palette-backdrop[hidden] {
+		display: none;
+	}
+
+	.palette-dialog {
+		width: 100%;
+		max-width: 580px;
+		background: var(--bg-elevated);
+		border: 1px solid var(--border-strong);
+		border-radius: var(--radius-lg);
+		overflow: hidden;
+		box-shadow: 0 20px 50px rgba(0, 0, 0, 0.28);
+	}
+
+	.palette-input-row {
+		display: flex;
+		align-items: center;
+		gap: 0.65rem;
+		padding: 0.85rem 1rem;
+		border-bottom: 1px solid var(--border);
+		color: var(--ink-muted);
+	}
+
+	.palette-input {
+		flex: 1;
+		border: 0;
+		background: transparent;
+		color: var(--ink);
+		font: inherit;
+		font-size: 0.96rem;
+		outline: none;
+	}
+
+	.palette-input::placeholder {
+		color: var(--ink-faint);
+	}
+
+	.palette-esc {
+		font-family: var(--font-mono);
+		font-size: 0.68rem;
+		padding: 0.12rem 0.38rem;
+		border: 1px solid var(--border);
+		border-radius: 3px;
+		color: var(--ink-faint);
+	}
+
+	.palette-results {
+		max-height: 360px;
+		overflow-y: auto;
+		padding: 0.45rem;
+	}
+
+	.palette-results :global(.palette-group) {
+		padding: 0.35rem 0.55rem 0.2rem;
+		font-family: var(--font-mono);
+		font-size: 0.7rem;
+		letter-spacing: 0.05em;
+		text-transform: uppercase;
+		color: var(--ink-faint);
+	}
+
+	.palette-results :global(.palette-item) {
+		width: 100%;
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 0.85rem;
+		padding: 0.52rem 0.65rem;
+		border: 0;
+		border-radius: var(--radius-sm);
+		background: transparent;
+		text-align: left;
+		cursor: pointer;
+		color: var(--ink);
+	}
+
+	.palette-results :global(.palette-item[aria-selected='true']) {
+		background: var(--accent-soft);
+		color: var(--ink);
+	}
+
+	.palette-results :global(.palette-item-main) {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+	}
+
+	.palette-results :global(.palette-item-title) {
+		font-size: 0.9rem;
+		font-weight: 500;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.palette-results :global(.palette-item-sub) {
+		font-size: 0.78rem;
+		color: var(--ink-muted);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.palette-results :global(.palette-item-meta) {
+		font-family: var(--font-mono);
+		font-size: 0.72rem;
+		color: var(--ink-faint);
+		flex-shrink: 0;
+	}
+
+	.palette-results :global(.palette-empty) {
+		padding: 1.5rem 0.75rem;
+		text-align: center;
+		font-size: 0.88rem;
+		color: var(--ink-faint);
+	}
+
+	.palette-foot {
+		display: flex;
+		align-items: center;
+		gap: 1rem;
+		padding: 0.52rem 0.95rem;
+		border-top: 1px solid var(--border);
+		background: var(--bg);
+		font-size: 0.72rem;
+		color: var(--ink-faint);
+	}
+
+	.palette-foot #cmd-status {
+		margin-left: auto;
+	}
+</style>
+
+<script>
+	interface SearchDoc {
+		type: 'writing' | 'project';
+		title: string;
+		summary: string;
+		url: string;
+		meta: string;
+		tags: string[];
+		body: string;
+	}
+
+	interface ActionItem {
+		kind: 'doc' | 'action';
+		group: string;
+		title: string;
+		sub: string;
+		meta: string;
+		run: () => void;
+	}
+
+	let cachedDocs: SearchDoc[] | null = null;
+
+	async function loadSearchDocs(): Promise<SearchDoc[]> {
+		if (cachedDocs) return cachedDocs;
+		try {
+			const res = await fetch('/search-index.json');
+			if (res.ok) {
+				cachedDocs = await res.json();
+				return cachedDocs!;
+			}
+		} catch {}
+		return [];
+	}
+
+	function setupPalette() {
+		const backdrop = document.getElementById('cmd-palette');
+		const input = document.getElementById('cmd-input') as HTMLInputElement | null;
+		const resultsEl = document.getElementById('cmd-results');
+		const statusEl = document.getElementById('cmd-status');
+		if (!backdrop || !input || !resultsEl || !statusEl) return;
+		if (backdrop.dataset.bound) return;
+		backdrop.dataset.bound = '1';
+
+		let items: ActionItem[] = [];
+		let activeIndex = 0;
+
+		const staticActions: ActionItem[] = [
+			{
+				kind: 'action',
+				group: '快捷操作',
+				title: '切换亮色 / 暗色主题',
+				sub: '立即切换当前显示模式',
+				meta: 'theme',
+				run: () => {
+					(window as any).__cooljzTheme?.toggle();
+					close();
+				},
+			},
+			{
+				kind: 'action',
+				group: '快捷操作',
+				title: '主题跟随系统偏好',
+				sub: '恢复自动匹配操作系统明暗模式',
+				meta: 'system',
+				run: () => {
+					(window as any).__cooljzTheme?.setPreference('system');
+					close();
+				},
+			},
+			{
+				kind: 'action',
+				group: '快捷操作',
+				title: '复制站点 llms.txt 地址',
+				sub: '给任意 AI 代理或 Chatbot 用的站点总索引',
+				meta: 'AI',
+				run: async () => {
+					const url = `${window.location.origin}/llms.txt`;
+					try {
+						await navigator.clipboard.writeText(url);
+						statusEl.textContent = '已复制 llms.txt 链接';
+					} catch {
+						window.location.href = '/llms.txt';
+					}
+					setTimeout(close, 420);
+				},
+			},
+			{
+				kind: 'action',
+				group: '快捷操作',
+				title: '查看 AI 发布规范 (agent-spec.md)',
+				sub: 'Schema、MDX 交互组件手册与网页 AI 发布模板',
+				meta: 'spec',
+				run: () => {
+					window.location.href = '/agent-spec.md';
+				},
+			},
+		];
+
+		function render() {
+			resultsEl.innerHTML = '';
+			if (!items.length) {
+				const empty = document.createElement('div');
+				empty.className = 'palette-empty';
+				empty.textContent = '没有匹配的文章、项目或命令。';
+				resultsEl.appendChild(empty);
+				return;
+			}
+
+			let lastGroup = '';
+			items.forEach((item, idx) => {
+				if (item.group !== lastGroup) {
+					lastGroup = item.group;
+					const g = document.createElement('div');
+					g.className = 'palette-group';
+					g.textContent = item.group;
+					resultsEl.appendChild(g);
+				}
+
+				const btn = document.createElement('button');
+				btn.type = 'button';
+				btn.className = 'palette-item';
+				btn.role = 'option';
+				btn.setAttribute('aria-selected', idx === activeIndex ? 'true' : 'false');
+
+				const main = document.createElement('span');
+				main.className = 'palette-item-main';
+
+				const title = document.createElement('span');
+				title.className = 'palette-item-title';
+				title.textContent = item.title;
+
+				const sub = document.createElement('span');
+				sub.className = 'palette-item-sub';
+				sub.textContent = item.sub;
+
+				main.append(title, sub);
+
+				const meta = document.createElement('span');
+				meta.className = 'palette-item-meta';
+				meta.textContent = item.meta;
+
+				btn.append(main, meta);
+				btn.addEventListener('mouseenter', () => {
+					activeIndex = idx;
+					updateSelection();
+				});
+				btn.addEventListener('click', () => item.run());
+				resultsEl.appendChild(btn);
+			});
+		}
+
+		function updateSelection() {
+			const nodes = resultsEl.querySelectorAll('.palette-item');
+			nodes.forEach((node, idx) => {
+				const selected = idx === activeIndex;
+				node.setAttribute('aria-selected', selected ? 'true' : 'false');
+				if (selected) node.scrollIntoView({ block: 'nearest' });
+			});
+		}
+
+		async function filter(query: string) {
+			const q = query.trim().toLowerCase();
+			const docs = await loadSearchDocs();
+			const matchedDocs: ActionItem[] = [];
+
+			for (const doc of docs) {
+				const haystack = `${doc.title} ${doc.summary} ${doc.tags.join(' ')} ${doc.body}`.toLowerCase();
+				if (!q || haystack.includes(q)) {
+					matchedDocs.push({
+						kind: 'doc',
+						group: doc.type === 'project' ? '项目' : '文章',
+						title: doc.title,
+						sub: doc.summary,
+						meta: doc.meta,
+						run: () => {
+							close();
+							window.location.href = doc.url;
+						},
+					});
+				}
+			}
+
+			const matchedActions = staticActions.filter((a) => {
+				if (!q) return true;
+				return `${a.title} ${a.sub} ${a.meta}`.toLowerCase().includes(q);
+			});
+
+			items = [...matchedDocs.slice(0, 12), ...matchedActions];
+			activeIndex = 0;
+			statusEl.textContent = q ? `找到 ${items.length} 项` : `索引 ${docs.length} 篇内容`;
+			render();
+		}
+
+		function open() {
+			backdrop.hidden = false;
+			backdrop.setAttribute('aria-hidden', 'false');
+			input.value = '';
+			filter('');
+			requestAnimationFrame(() => input.focus());
+		}
+
+		function close() {
+			backdrop.hidden = true;
+			backdrop.setAttribute('aria-hidden', 'true');
+		}
+
+		document.querySelectorAll('[data-open-palette]').forEach((el) => {
+			el.addEventListener('click', open);
+		});
+
+		backdrop.addEventListener('click', (e) => {
+			if (e.target === backdrop) close();
+		});
+
+		input.addEventListener('input', () => filter(input.value));
+
+		input.addEventListener('keydown', (e) => {
+			if (e.key === 'ArrowDown') {
+				e.preventDefault();
+				if (items.length) {
+					activeIndex = (activeIndex + 1) % items.length;
+					updateSelection();
+				}
+			} else if (e.key === 'ArrowUp') {
+				e.preventDefault();
+				if (items.length) {
+					activeIndex = (activeIndex - 1 + items.length) % items.length;
+					updateSelection();
+				}
+			} else if (e.key === 'Enter') {
+				e.preventDefault();
+				items[activeIndex]?.run();
+			} else if (e.key === 'Escape') {
+				e.preventDefault();
+				close();
+			}
+		});
+
+		if (!(window as any).__cooljzCmdKeyBound) {
+			(window as any).__cooljzCmdKeyBound = true;
+			document.addEventListener('keydown', (e) => {
+				if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+					e.preventDefault();
+					const bp = document.getElementById('cmd-palette');
+					if (bp && bp.hidden) {
+						(document.querySelector('[data-open-palette]') as HTMLElement | null)?.click();
+					} else if (bp) {
+						bp.hidden = true;
+						bp.setAttribute('aria-hidden', 'true');
+					}
+				}
+			});
+		}
+	}
+
+	setupPalette();
+	document.addEventListener('astro:page-load', setupPalette);
+</script>

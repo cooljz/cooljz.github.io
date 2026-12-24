@@ -1,0 +1,280 @@
+---
+import { render } from 'astro:content';
+import FormattedDate from '../../components/FormattedDate.astro';
+import InteractiveFrame from '../../components/mdx/InteractiveFrame.astro';
+import { PROJECT_STATUS_LABELS } from '../../consts';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import {
+	getPublishedProjects,
+	getPublishedWriting,
+	type ProjectEntry,
+} from '../../lib/content';
+
+export async function getStaticPaths() {
+	const projects = await getPublishedProjects();
+	return projects.map((project) => ({
+		params: { slug: project.id },
+		props: { project },
+	}));
+}
+
+interface Props {
+	project: ProjectEntry;
+}
+
+const { project } = Astro.props;
+const { Content } = await render(project);
+const st = PROJECT_STATUS_LABELS[project.data.status] ?? {
+	label: project.data.status,
+	tone: 'muted',
+};
+const allPosts = await getPublishedWriting();
+const relatedPosts = allPosts.filter((post) => post.data.relatedProjects.includes(project.id));
+const rawMdPath = `/projects/${project.id}.md`;
+---
+
+<BaseLayout
+	title={project.data.title}
+	description={project.data.summary}
+	ogImage={`/og/projects/${project.id}.png`}
+>
+	<article class="project-page">
+		<header class="spec-sheet">
+			<div class="breadcrumb mono">
+				<a href="/projects/">项目</a>
+				<span>/</span>
+				<span>{project.id}</span>
+			</div>
+
+			<h1 class="spec-title">{project.data.title}</h1>
+			<p class="spec-summary">{project.data.summary}</p>
+
+			<dl class="spec-grid mono">
+				<div class="spec-cell">
+					<dt>状态</dt>
+					<dd class="status-dd">
+						<span
+							class:list={[
+								'led',
+								st.tone === 'signal' ? 'led--signal' : st.tone === 'accent' ? 'led--accent' : '',
+							]}
+						/>
+						<span>{st.label}</span>
+					</dd>
+				</div>
+				<div class="spec-cell">
+					<dt>技术栈</dt>
+					<dd>{project.data.stack.join(' · ') || '—'}</dd>
+				</div>
+				<div class="spec-cell">
+					<dt>最近记录</dt>
+					<dd>
+						<FormattedDate date={project.data.updatedDate ?? project.data.pubDate} />
+					</dd>
+				</div>
+			</dl>
+
+			<div class="spec-actions">
+				{project.data.demoUrl && (
+					<a
+						href={project.data.demoUrl}
+						target="_blank"
+						rel="noopener noreferrer"
+						class="btn btn--primary"
+					>
+						打开在线版 ↗
+					</a>
+				)}
+				{project.data.repoUrl && (
+					<a
+						href={project.data.repoUrl}
+						target="_blank"
+						rel="noopener noreferrer"
+						class="btn"
+					>
+						查看 GitHub 源码
+					</a>
+				)}
+				<button type="button" class="btn btn--ghost mono" data-copy-md={rawMdPath}>
+					复制 Markdown
+				</button>
+			</div>
+		</header>
+
+		{
+			project.data.demoUrl && project.data.embedDemo && (
+				<div class="demo-embed-wrap">
+					<InteractiveFrame
+						src={project.data.demoUrl}
+						title={`${project.data.title} · 同源实时嵌入`}
+						height={project.data.demoHeight}
+						repoUrl={project.data.repoUrl}
+						lazy={true}
+						note="该工具由独立仓库直接部署在 GitHub Pages，点击即可在当前页按需挂载试玩，不阻塞首屏加载。"
+					/>
+				</div>
+			)
+		}
+
+		<div class="prose project-body">
+			<Content />
+		</div>
+
+		{
+			relatedPosts.length > 0 && (
+				<section class="related-posts">
+					<div class="related-head mono">相关文章与复盘 ({relatedPosts.length})</div>
+					<ul class="related-list">
+						{relatedPosts.map((post) => (
+							<li>
+								<FormattedDate date={post.data.pubDate} />
+								<a href={`/writing/${post.id}/`}>{post.data.title}</a>
+							</li>
+						))}
+					</ul>
+				</section>
+			)
+		}
+	</article>
+</BaseLayout>
+
+<style>
+	.spec-sheet {
+		padding-bottom: 1.5rem;
+		margin-bottom: 1.75rem;
+		border-bottom: 1px solid var(--border);
+	}
+
+	.breadcrumb {
+		display: flex;
+		align-items: center;
+		gap: 0.45rem;
+		font-size: 0.78rem;
+		color: var(--ink-faint);
+		margin-bottom: 0.6rem;
+	}
+
+	.breadcrumb a {
+		text-decoration: none;
+	}
+
+	.spec-title {
+		margin: 0;
+		font-size: clamp(1.6rem, 3vw, 2.15rem);
+		line-height: 1.25;
+		letter-spacing: -0.02em;
+	}
+
+	.spec-summary {
+		margin: 0.6rem 0 0;
+		max-width: 66ch;
+		font-size: 0.98rem;
+		color: var(--ink-muted);
+	}
+
+	.spec-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+		gap: 1px;
+		margin: 1.25rem 0 0;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-md);
+		background: var(--border);
+		overflow: hidden;
+	}
+
+	.spec-cell {
+		padding: 0.7rem 0.9rem;
+		background: var(--bg-elevated);
+	}
+
+	.spec-cell dt {
+		font-size: 0.7rem;
+		color: var(--ink-faint);
+		margin-bottom: 0.25rem;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+	}
+
+	.spec-cell dd {
+		margin: 0;
+		font-size: 0.84rem;
+		color: var(--ink);
+	}
+
+	.status-dd {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+	}
+
+	.spec-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.55rem;
+		margin-top: 1.15rem;
+	}
+
+	.demo-embed-wrap {
+		margin-bottom: 2rem;
+	}
+
+	.related-posts {
+		max-width: var(--prose-width);
+		margin-top: 3rem;
+		padding-top: 1.25rem;
+		border-top: 1px solid var(--border);
+	}
+
+	.related-head {
+		font-size: 0.76rem;
+		color: var(--ink-faint);
+		letter-spacing: 0.05em;
+		margin-bottom: 0.75rem;
+	}
+
+	.related-list {
+		list-style: none;
+		padding: 0;
+		margin: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.55rem;
+	}
+
+	.related-list li {
+		display: flex;
+		align-items: baseline;
+		gap: 1rem;
+		font-size: 0.92rem;
+	}
+</style>
+
+<script>
+	function bindProjectCopy() {
+		document.querySelectorAll('[data-copy-md]').forEach((btn) => {
+			if (btn.getAttribute('data-bound')) return;
+			btn.setAttribute('data-bound', '1');
+			btn.addEventListener('click', async () => {
+				const url = btn.getAttribute('data-copy-md');
+				if (!url) return;
+				const orig = btn.textContent;
+				btn.textContent = '获取中…';
+				try {
+					const res = await fetch(url);
+					const md = await res.text();
+					await navigator.clipboard.writeText(md);
+					btn.textContent = '已复制';
+				} catch {
+					btn.textContent = '失败';
+				}
+				setTimeout(() => {
+					btn.textContent = orig;
+				}, 1400);
+			});
+		});
+	}
+	bindProjectCopy();
+	document.addEventListener('astro:page-load', bindProjectCopy);
+</script>

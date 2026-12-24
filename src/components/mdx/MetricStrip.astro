@@ -1,0 +1,86 @@
+---
+export interface MetricItem {
+	label: string;
+	value: string | number;
+	unit?: string;
+	note?: string;
+	tone?: 'default' | 'accent' | 'signal';
+}
+
+interface Props {
+	items: MetricItem[];
+}
+
+const { items = [] } = Astro.props;
+---
+
+<div class="metric-strip" role="list">
+	{
+		items.map((item) => (
+			<div class="metric-cell" role="listitem">
+				<div class="metric-label mono">{item.label}</div>
+				<div class:list={['metric-val mono', item.tone && `metric-val--${item.tone}`]}>
+					<span>{item.value}</span>
+					{item.unit && <span class="metric-unit">{item.unit}</span>}
+				</div>
+				{item.note && <div class="metric-note">{item.note}</div>}
+			</div>
+		))
+	}
+</div>
+
+<style>
+	.metric-strip {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+		gap: 1px;
+		margin: 1.5rem 0;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-md);
+		background: var(--border);
+		overflow: hidden;
+	}
+
+	.metric-cell {
+		padding: 0.8rem 0.9rem;
+		background: var(--bg-elevated);
+	}
+
+	.metric-label {
+		font-size: 0.72rem;
+		letter-spacing: 0.03em;
+		color: var(--ink-faint);
+		margin-bottom: 0.28rem;
+	}
+
+	.metric-val {
+		font-size: 1.28rem;
+		font-weight: 600;
+		line-height: 1.25;
+		color: var(--ink);
+		display: flex;
+		align-items: baseline;
+		gap: 0.25rem;
+	}
+
+	.metric-val--accent {
+		color: var(--accent);
+	}
+
+	.metric-val--signal {
+		color: var(--signal);
+	}
+
+	.metric-unit {
+		font-size: 0.76rem;
+		font-weight: 400;
+		color: var(--ink-muted);
+	}
+
+	.metric-note {
+		margin-top: 0.28rem;
+		font-size: 0.76rem;
+		color: var(--ink-muted);
+		line-height: 1.4;
+	}
+</style>

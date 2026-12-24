@@ -1,0 +1,294 @@
+---
+export interface ChartSeries {
+	name: string;
+	values: number[];
+	tone?: 'accent' | 'signal' | 'muted';
+}
+
+interface Props {
+	title: string;
+	unit?: string;
+	type?: 'line' | 'bar';
+	labels: string[];
+	series: ChartSeries[];
+	caption?: string;
+}
+
+const { title, unit = '', type = 'line', labels = [], series = [], caption } = Astro.props;
+const uid = `chart-${Math.random().toString(36).slice(2, 8)}`;
+
+const allValues = series.flatMap((s) => s.values);
+const maxVal = Math.max(...allValues, 1);
+const minVal = type === 'bar' ? 0 : Math.min(0, ...allValues);
+const range = Math.max(maxVal - minVal, 1);
+
+const W = 620;
+const H = 220;
+const padL = 48;
+const padR = 18;
+const padT = 18;
+const padB = 34;
+const innerW = W - padL - padR;
+const innerH = H - padT - padB;
+
+const toneColor = (tone?: string, idx = 0) => {
+	if (tone === 'signal') return 'var(--signal)';
+	if (tone === 'muted') return 'var(--ink-muted)';
+	if (tone === 'accent') return 'var(--accent)';
+	return idx === 0 ? 'var(--accent)' : idx === 1 ? 'var(--signal)' : 'var(--ink-muted)';
+};
+
+const yTicks = [0, 0.25, 0.5, 0.75, 1].map((p) => {
+	const val = minVal + range * p;
+	const y = padT + innerH * (1 - p);
+	return { val: Math.round(val * 10) / 10, y };
+});
+
+const stepX = labels.length > 1 ? innerW / (labels.length - 1) : innerW / 2;
+const barGroupW = labels.length > 0 ? innerW / labels.length : innerW;
+---
+
+<figure class="data-chart" data-chart-id={uid}>
+	<div class="chart-head">
+		<div class="chart-title-wrap">
+			<span class="chart-title">{title}</span>
+			{unit && <span class="chart-unit mono">({unit})</span>}
+		</div>
+		<div class="chart-legend mono">
+			{
+				series.map((s, sIdx) => (
+					<span class="legend-item">
+						<span class="legend-dot" style={`background:${toneColor(s.tone, sIdx)}`}></span>
+						<span>{s.name}</span>
+					</span>
+				))
+			}
+		</div>
+	</div>
+
+	<div class="chart-canvas-wrap">
+		<svg viewBox={`0 0 ${W} ${H}`} class="chart-svg" role="img" aria-label={title}>
+			{
+				yTicks.map((t) => (
+					<g>
+						<line
+							x1={padL}
+							y1={t.y}
+							x2={W - padR}
+							y2={t.y}
+							stroke="var(--border)"
+							stroke-width="1"
+							stroke-dasharray={t.val === 0 ? undefined : '2 3'}
+						/>
+						<text
+							x={padL - 8}
+							y={t.y + 3.5}
+							text-anchor="end"
+							class="axis-text"
+						>
+							{t.val}
+						</text>
+					</g>
+				))
+			}
+
+			{
+				type === 'line' &&
+					series.map((s, sIdx) => {
+						const color = toneColor(s.tone, sIdx);
+						const pts = s.values.map((v, i) => {
+							const x = labels.length > 1 ? padL + i * stepX : padL + innerW / 2;
+							const y = padT + innerH * (1 - (v - minVal) / range);
+							return { x, y, v, label: labels[i] ?? '' };
+						});
+						const poly = pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+						return (
+							<g>
+								<polyline fill="none" stroke={color} stroke-width="2" points={poly} />
+								{pts.map((p) => (
+									<circle
+										cx={p.x}
+										cy={p.y}
+										r="3.8"
+										fill="var(--bg-elevated)"
+										stroke={color}
+										stroke-width="2"
+										class="chart-point"
+										data-tip={`${s.name} · ${p.label}: ${p.v}${unit ? ' ' + unit : ''}`}
+									/>
+								))}
+							</g>
+						);
+					})
+			}
+
+			{
+				type === 'bar' &&
+					labels.map((label, i) => {
+						const groupX = padL + i * barGroupW;
+						const barW = Math.min(24, (barGroupW * 0.72) / Math.max(series.length, 1));
+						const totalW = barW * series.length + Math.max(0, series.length - 1) * 4;
+						const startX = groupX + (barGroupW - totalW) / 2;
+						return (
+							<g>
+								{series.map((s, sIdx) => {
+									const v = s.values[i] ?? 0;
+									const h = ((v - minVal) / range) * innerH;
+									const y = padT + innerH - h;
+									const x = startX + sIdx * (barW + 4);
+									const color = toneColor(s.tone, sIdx);
+									return (
+										<rect
+											x={x}
+											y={y}
+											width={barW}
+											height={Math.max(1, h)}
+											rx="2"
+											fill={color}
+											opacity="0.88"
+											class="chart-point"
+											data-tip={`${s.name} · ${label}: ${v}${unit ? ' ' + unit : ''}`}
+										/>
+									);
+								})}
+							</g>
+						);
+					})
+			}
+
+			{
+				labels.map((label, i) => {
+					const x =
+						type === 'bar'
+							? padL + i * barGroupW + barGroupW / 2
+							: labels.length > 1
+								? padL + i * stepX
+								: padL + innerW / 2;
+					return (
+						<text x={x} y={H - 10} text-anchor="middle" class="axis-text">
+							{label}
+						</text>
+					);
+				})
+			}
+		</svg>
+		<div class="chart-readout mono" data-readout>悬停数据点查看精确数值</div>
+	</div>
+
+	{caption && <figcaption class="chart-caption">{caption}</figcaption>}
+</figure>
+
+<style>
+	.data-chart {
+		margin: 1.65rem 0;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-md);
+		background: var(--bg-elevated);
+		overflow: hidden;
+	}
+
+	.chart-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem 1rem;
+		padding: 0.65rem 0.95rem;
+		border-bottom: 1px solid var(--border);
+		background: var(--bg-subtle);
+	}
+
+	.chart-title {
+		font-size: 0.88rem;
+		font-weight: 600;
+		color: var(--ink);
+	}
+
+	.chart-unit {
+		margin-left: 0.35rem;
+		font-size: 0.74rem;
+		color: var(--ink-faint);
+	}
+
+	.chart-legend {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem;
+		font-size: 0.74rem;
+		color: var(--ink-muted);
+	}
+
+	.legend-item {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.32rem;
+	}
+
+	.legend-dot {
+		width: 8px;
+		height: 8px;
+		border-radius: 2px;
+	}
+
+	.chart-canvas-wrap {
+		padding: 0.85rem 0.95rem 0.65rem;
+	}
+
+	.chart-svg {
+		width: 100%;
+		height: auto;
+		display: block;
+	}
+
+	.axis-text {
+		font-family: var(--font-mono);
+		font-size: 10px;
+		fill: var(--ink-faint);
+	}
+
+	.chart-point {
+		cursor: crosshair;
+		transition: opacity var(--dur-fast) var(--ease-crisp);
+	}
+
+	.chart-point:hover {
+		opacity: 1;
+	}
+
+	.chart-readout {
+		margin-top: 0.45rem;
+		padding-top: 0.45rem;
+		border-top: 1px dashed var(--border);
+		font-size: 0.76rem;
+		color: var(--ink-muted);
+	}
+
+	.chart-caption {
+		padding: 0.5rem 0.95rem 0.7rem;
+		font-size: 0.8rem;
+		color: var(--ink-faint);
+		border-top: 1px solid var(--border);
+	}
+</style>
+
+<script>
+	function bindCharts() {
+		document.querySelectorAll('.data-chart').forEach((fig) => {
+			if (fig.getAttribute('data-bound')) return;
+			fig.setAttribute('data-bound', '1');
+			const readout = fig.querySelector('[data-readout]');
+			if (!readout) return;
+			const defaultText = readout.textContent ?? '';
+			fig.querySelectorAll('[data-tip]').forEach((pt) => {
+				pt.addEventListener('mouseenter', () => {
+					readout.textContent = pt.getAttribute('data-tip') ?? defaultText;
+				});
+				pt.addEventListener('mouseleave', () => {
+					readout.textContent = defaultText;
+				});
+			});
+		});
+	}
+	bindCharts();
+	document.addEventListener('astro:page-load', bindCharts);
+</script>

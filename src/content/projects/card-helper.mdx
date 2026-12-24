@@ -1,0 +1,82 @@
+---
+title: "BOC × 2233 选号策略顾问与尾号推算器"
+summary: "面向中国银行 × B站 2233 万事达借记卡（BIN 223300）的纯前端选号工具：按地区位穷举并排名全部合法尾号，同时支持通配符推算完整卡号。"
+status: "wip"
+featured: true
+order: 10
+pubDate: 2026-12-06
+updatedDate: 2026-12-24
+repoUrl: "https://github.com/cooljz/card-helper"
+demoUrl: "https://cooljz.github.io/card-helper/"
+embedDemo: true
+demoHeight: 720
+stack: ["HTML", "CSS", "JavaScript", "Web Worker"]
+tags: ["tool", "frontend", "algorithm"]
+highlights:
+  - "零依赖纯前端本地计算，不发任何网络请求，直接打开即可运行"
+  - "内置 16 位卡号结构（BIN 223300 + 地区位 + 系统派发位 + Luhn 校验位）与中行实测规则"
+  - "使用 Web Worker 在后台对全部合法尾号评分排名，超过 3 秒先展示临时结果且不乱跳重排"
+draft: false
+---
+
+import Callout from '../../components/mdx/Callout.astro';
+import DecisionLog from '../../components/mdx/DecisionLog.astro';
+import MetricStrip from '../../components/mdx/MetricStrip.astro';
+
+<MetricStrip
+	items={[
+		{ label: '固定 BIN', value: '223300', note: '第 1–6 位固定卡头' },
+		{ label: '6 位自选展开', value: '10', unit: '个', note: '第 9–10 位系统派发' },
+		{ label: '5 位自选展开', value: '100', unit: '个', note: '第 9–11 位系统派发' },
+		{ label: '运行时依赖', value: '0', tone: 'signal', note: '纯静态本地计算' },
+	]}
+/>
+
+## 解决什么问题
+
+中行 App 在自选 2233 联名卡尾号时，每次只给出 10 个候选号，每天最多刷新 5 次（上限 50 个）。因为第 16 位是 Luhn (MOD 10) 校验位、且中行对自选尾号有连续相同数字限制，靠肉眼试错很容易浪费当天的刷新额度。
+
+这个工具把「凭感觉猜尾号」拆成两步：
+
+1. **选号策略顾问**：输入预约网点的 2 位地区位，选择偏好数字、排除数字和排列模式（连号、对称回文、组合重复、必含子串等），工具在后台对全部合法尾号跑完打分与排名，告诉你**该往 App 里填哪组尾号**。
+2. **尾号推算与穷举**：输入 5 位或 6 位尾号（支持 `?` / `*` 通配符），立即列出所有满足 Luhn 校验的完整 16 位卡号，并沿用同一套偏好规则评分、分段着色、一键复制或导出 CSV。
+
+<Callout type="verified" title="规则来源与边界">
+	禁止自选尾号出现 3 个及以上连续相同数字这一规则经过中行 App 实测确认；系统派发位按不受此限制处理。某个具体卡号是否已被他人占用只能以银行系统实时返回为准，工具不做猜测。
+</Callout>
+
+## 关键设计取舍
+
+<DecisionLog
+	title="核心架构与交互决策"
+	items={[
+		{
+			choice: '零框架、零构建的模块化原生 JS + Web Worker',
+			rejected: '引入前端框架与打包链路',
+			reason: '工具本身是纯计算与列表渲染，去掉构建链后直接双击 index.html 也能跑，且更方便用 Node 内置 test runner 跑纯逻辑单元测试。',
+			verified: true,
+		},
+		{
+			choice: '计算超过 3 秒输出临时排名，且列表不自动重排',
+			rejected: '等待全部穷举结束或实时跳动刷新列表',
+			reason: '穷举空间较大时先给可用结果，同时避免用户刚准备点复制时列表突然跳位。',
+			verified: true,
+		},
+		{
+			choice: '偏好冲突只做清晰提示，绝不替用户静默取消选项',
+			rejected: '检测到冲突时自动关掉某项开关',
+			reason: '系统帮用户做决定很容易让人困惑为什么规则失效；明确指出冲突并把控制权留给人更靠谱。',
+			verified: true,
+		},
+		{
+			choice: '不设计需要与单击区分的双击操作',
+			rejected: '双击快速复制或收藏',
+			reason: '双击判定必然给单击引入等待延迟，牺牲最常用操作的体感响应速度不划算。',
+			verified: true,
+		},
+	]}
+/>
+
+## 说明
+
+项目源码独立维护在 [cooljz/card-helper](https://github.com/cooljz/card-helper)，开启 GitHub Pages 后会直接发布在同源路径 `cooljz.github.io/card-helper/`。本页仅保留说明与按需加载的嵌入式入口，工具更新后无需同步复制文件。

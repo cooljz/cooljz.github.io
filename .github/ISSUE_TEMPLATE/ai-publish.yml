@@ -1,0 +1,39 @@
+name: AI 发布文章或项目
+description: 粘贴来自 Gemini / ChatGPT / Claude 的 MDX 内容，自动校验、构建并创建发布 PR
+title: "publish: "
+labels: ["ai-publish"]
+body:
+  - type: dropdown
+    id: target
+    attributes:
+      label: 发布目标 (target)
+      options:
+        - writing
+        - projects
+    validations:
+      required: true
+  - type: input
+    id: slug
+    attributes:
+      label: URL Slug (仅小写字母、数字和连字符)
+      placeholder: my-new-post
+    validations:
+      required: true
+  - type: textarea
+    id: content
+    attributes:
+      label: 完整 MDX 内容（可含 ```mdx 代码块，也可直接粘贴含 frontmatter 的正文）
+      placeholder: |
+        ---
+        title: "标题"
+        description: "一句话摘要"
+        pubDate: 2026-12-24
+        kind: note
+        epistemic: working
+        tags: ["note"]
+        draft: false
+        ---
+
+        正文内容...
+    validations:
+      required: true

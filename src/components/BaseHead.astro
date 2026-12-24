@@ -1,28 +1,28 @@
 ---
-// Import the global.css file here so that it is included on
-// all pages through the use of the <BaseHead /> component.
-import '../styles/global.css';
-import type { ImageMetadata } from 'astro';
-import FallbackImage from '../assets/blog-placeholder-1.jpg';
-import { SITE_TITLE } from '../consts';
 import { Font } from 'astro:assets';
+import { ClientRouter } from 'astro:transitions';
+import '../styles/tokens.css';
+import '../styles/global.css';
+import '../styles/prose.css';
+import { SITE_TITLE, STORAGE_PREFIX } from '../consts';
 
 interface Props {
 	title: string;
 	description: string;
-	image?: ImageMetadata;
+	ogImage?: string;
+	canonicalPath?: string;
 }
 
-const canonicalURL = new URL(Astro.url.pathname, Astro.site);
-
-const { title, description, image = FallbackImage } = Astro.props;
+const { title, description, ogImage = '/og/home.png', canonicalPath } = Astro.props;
+const canonicalURL = new URL(canonicalPath ?? Astro.url.pathname, Astro.site);
+const ogURL = new URL(ogImage, Astro.site);
+const fullTitle = title === SITE_TITLE ? SITE_TITLE : `${title} · ${SITE_TITLE}`;
+const themeKey = `${STORAGE_PREFIX}theme`;
 ---
 
-<!-- Global Metadata -->
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-<link rel="icon" href="/favicon.ico" />
 <link rel="sitemap" href="/sitemap-index.xml" />
 <link
 	rel="alternate"
@@ -30,23 +30,86 @@ const { title, description, image = FallbackImage } = Astro.props;
 	title={SITE_TITLE}
 	href={new URL('rss.xml', Astro.site)}
 />
+<link rel="alternate" type="text/plain" title="LLMs Index" href="/llms.txt" />
 <meta name="generator" content={Astro.generator} />
+<meta name="color-scheme" content="light dark" />
 
 <Font cssVariable="--font-atkinson" preload />
-
-<!-- Canonical URL -->
 <link rel="canonical" href={canonicalURL} />
 
-<!-- Primary Meta Tags -->
-<title>{title}</title>
+<title>{fullTitle}</title>
+<meta name="title" content={fullTitle} />
 <meta name="description" content={description} />
 
-<!-- Open Graph / Facebook -->
 <meta property="og:type" content="website" />
-<meta property="og:url" content={Astro.url} />
-<meta property="og:title" content={title} />
+<meta property="og:url" content={canonicalURL} />
+<meta property="og:title" content={fullTitle} />
 <meta property="og:description" content={description} />
-<meta property="og:image" content={new URL(image.src, Astro.url)} />
+<meta property="og:image" content={ogURL} />
 
-<!-- Twitter -->
 <meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:url" content={canonicalURL} />
+<meta name="twitter:title" content={fullTitle} />
+<meta name="twitter:description" content={description} />
+<meta name="twitter:image" content={ogURL} />
+
+<ClientRouter />
+
+<script is:inline define:vars={{ themeKey }}>
+	(function () {
+		const KEY = themeKey;
+		const mq = window.matchMedia('(prefers-color-scheme: dark)');
+
+		function getPreference() {
+			try {
+				const saved = localStorage.getItem(KEY);
+				if (saved === 'light' || saved === 'dark' || saved === 'system') return saved;
+			} catch {}
+			return 'system';
+		}
+
+		function resolveTheme(pref) {
+			if (pref === 'light' || pref === 'dark') return pref;
+			return mq.matches ? 'dark' : 'light';
+		}
+
+		function applyTheme(pref) {
+			const resolved = resolveTheme(pref);
+			document.documentElement.dataset.theme = resolved;
+			document.documentElement.dataset.themePref = pref;
+		}
+
+		window.__cooljzTheme = {
+			key: KEY,
+			getPreference,
+			resolveTheme,
+			setPreference(pref) {
+				try {
+					if (pref === 'system') {
+						localStorage.removeItem(KEY);
+					} else {
+						localStorage.setItem(KEY, pref);
+					}
+				} catch {}
+				applyTheme(pref);
+				window.dispatchEvent(new CustomEvent('cooljz:theme-change', { detail: { pref, resolved: resolveTheme(pref) } }));
+			},
+			toggle() {
+				const current = resolveTheme(getPreference());
+				this.setPreference(current === 'dark' ? 'light' : 'dark');
+			},
+		};
+
+		applyTheme(getPreference());
+
+		if (!window.__cooljzThemeBound) {
+			window.__cooljzThemeBound = true;
+			mq.addEventListener('change', () => {
+				if (getPreference() === 'system') applyTheme('system');
+			});
+			document.addEventListener('astro:after-swap', () => {
+				applyTheme(getPreference());
+			});
+		}
+	})();
+</script>

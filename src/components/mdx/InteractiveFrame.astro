@@ -1,0 +1,206 @@
+---
+interface Props {
+	src: string;
+	title: string;
+	height?: number;
+	repoUrl?: string;
+	lazy?: boolean;
+	note?: string;
+}
+
+const { src, title, height = 640, repoUrl, lazy = true, note } = Astro.props;
+---
+
+<section class="iframe-shell" data-iframe-shell data-src={src}>
+	<div class="iframe-bar">
+		<div class="iframe-bar-left">
+			<span class="led led--signal" aria-hidden="true"></span>
+			<span class="iframe-title mono">{title}</span>
+		</div>
+		<div class="iframe-actions mono">
+			<button type="button" class="iframe-ctrl" data-iframe-reload hidden>重载</button>
+			{repoUrl && (
+				<a href={repoUrl} target="_blank" rel="noopener noreferrer" class="iframe-ctrl">
+					源码
+				</a>
+			)}
+			<a href={src} target="_blank" rel="noopener noreferrer" class="iframe-ctrl iframe-ctrl--accent">
+				新窗口打开 ↗
+			</a>
+		</div>
+	</div>
+
+	<div class="iframe-stage" style={`min-height:${lazy ? 220 : height}px`}>
+		{
+			lazy ? (
+				<div class="iframe-gate dot-surface" data-iframe-gate>
+					<p class="gate-url mono">{src}</p>
+					{note && <p class="gate-note">{note}</p>}
+					<div class="gate-actions">
+						<button type="button" class="btn btn--primary" data-iframe-load data-height={height}>
+							在当前页加载交互演示
+						</button>
+						<a href={src} target="_blank" rel="noopener noreferrer" class="btn">
+							直接全屏打开 ↗
+						</a>
+					</div>
+				</div>
+			) : (
+				<iframe
+					src={src}
+					title={title}
+					style={`height:${height}px`}
+					loading="lazy"
+					class="iframe-el"
+				/>
+			)
+		}
+	</div>
+</section>
+
+<style>
+	.iframe-shell {
+		margin: 1.65rem 0;
+		border: 1px solid var(--border-strong);
+		border-radius: var(--radius-md);
+		background: var(--bg-elevated);
+		overflow: hidden;
+	}
+
+	.iframe-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem 1rem;
+		padding: 0.55rem 0.85rem;
+		border-bottom: 1px solid var(--border);
+		background: var(--bg-subtle);
+	}
+
+	.iframe-bar-left {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+		min-width: 0;
+	}
+
+	.iframe-title {
+		font-size: 0.78rem;
+		color: var(--ink);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.iframe-actions {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		font-size: 0.74rem;
+	}
+
+	.iframe-ctrl {
+		padding: 0.18rem 0.5rem;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-sm);
+		background: var(--bg-elevated);
+		color: var(--ink-muted);
+		text-decoration: none;
+		cursor: pointer;
+	}
+
+	.iframe-ctrl:hover {
+		border-color: var(--accent);
+		color: var(--accent);
+	}
+
+	.iframe-ctrl--accent {
+		border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+		color: var(--accent);
+	}
+
+	.iframe-stage {
+		position: relative;
+		width: 100%;
+		background: var(--bg);
+	}
+
+	.iframe-gate {
+		padding: 2.25rem 1.25rem;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		text-align: center;
+		gap: 0.75rem;
+	}
+
+	.gate-url {
+		margin: 0 !important;
+		font-size: 0.8rem;
+		color: var(--ink-muted);
+		word-break: break-all;
+	}
+
+	.gate-note {
+		margin: 0 !important;
+		max-width: 48ch;
+		font-size: 0.88rem;
+		color: var(--ink-faint);
+	}
+
+	.gate-actions {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 0.6rem;
+		margin-top: 0.25rem;
+	}
+
+	.iframe-el {
+		display: block;
+		width: 100%;
+		border: 0;
+		background: #fff;
+	}
+</style>
+
+<script>
+	function bindInteractiveFrames() {
+		document.querySelectorAll('[data-iframe-shell]').forEach((shell) => {
+			if (shell.getAttribute('data-bound')) return;
+			shell.setAttribute('data-bound', '1');
+			const src = shell.getAttribute('data-src');
+			const loadBtn = shell.querySelector('[data-iframe-load]');
+			const reloadBtn = shell.querySelector('[data-iframe-reload]') as HTMLButtonElement | null;
+			const stage = shell.querySelector('.iframe-stage') as HTMLElement | null;
+			const gate = shell.querySelector('[data-iframe-gate]');
+			if (!src || !stage) return;
+
+			if (loadBtn) {
+				loadBtn.addEventListener('click', () => {
+					const h = Number(loadBtn.getAttribute('data-height') || '640');
+					const iframe = document.createElement('iframe');
+					iframe.src = src;
+					iframe.title = shell.querySelector('.iframe-title')?.textContent ?? 'Interactive Demo';
+					iframe.className = 'iframe-el';
+					iframe.style.height = `${h}px`;
+					gate?.remove();
+					stage.style.minHeight = `${h}px`;
+					stage.appendChild(iframe);
+					if (reloadBtn) reloadBtn.hidden = false;
+				});
+			}
+
+			if (reloadBtn) {
+				reloadBtn.addEventListener('click', () => {
+					const iframe = stage.querySelector('iframe');
+					if (iframe) iframe.src = iframe.src;
+				});
+			}
+		});
+	}
+	bindInteractiveFrames();
+	document.addEventListener('astro:page-load', bindInteractiveFrames);
+</script>

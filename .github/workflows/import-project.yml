@@ -1,0 +1,91 @@
+name: Import GitHub Project
+
+on:
+  workflow_dispatch:
+    inputs:
+      repo:
+        description: 'GitHub 仓库（如 cooljz/card-helper 或完整链接）'
+        required: true
+        type: string
+      slug:
+        description: '自定义页面 slug（留空默认取仓库名）'
+        required: false
+        type: string
+      status:
+        description: '项目状态'
+        required: false
+        default: 'shipped'
+        type: choice
+        options:
+          - active
+          - shipped
+          - wip
+          - experiment
+          - archived
+      featured:
+        description: '是否置顶展示在首页'
+        required: false
+        default: false
+        type: boolean
+      force:
+        description: '若已存在同名项目页是否覆盖'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Fetch repo and generate project MDX
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_REPO: ${{ inputs.repo }}
+          INPUT_SLUG: ${{ inputs.slug }}
+          INPUT_STATUS: ${{ inputs.status }}
+          INPUT_FEATURED: ${{ inputs.featured }}
+          INPUT_FORCE: ${{ inputs.force }}
+        run: |
+          ARGS=("$INPUT_REPO" "--status" "$INPUT_STATUS")
+          if [ -n "$INPUT_SLUG" ]; then ARGS+=("--slug" "$INPUT_SLUG"); fi
+          if [ "$INPUT_FEATURED" = "true" ]; then ARGS+=("--featured"); fi
+          if [ "$INPUT_FORCE" = "true" ]; then ARGS+=("--force"); fi
+          node scripts/import-github-repo.mjs "${ARGS[@]}"
+
+      - name: Validate and build
+        run: npm run verify
+
+      - name: Open Pull Request
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_REPO: ${{ inputs.repo }}
+        run: |
+          SAFE_REF=$(echo "$INPUT_REPO" | tr '/:' '-' | tr -cd 'a-zA-Z0-9-' | tr '[:upper:]' '[:lower:]')
+          BRANCH="import-project/${SAFE_REF}-${{ github.run_number }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add src/content/projects/
+          git commit -m "projects: import ${INPUT_REPO}"
+          git push -u origin "$BRANCH"
+          gh pr create \
+            --title "Import project: ${INPUT_REPO}" \
+            --body "Automatically imported from \`${INPUT_REPO}\`. Review generated highlights/summary and merge to publish." \
+            --base main \
+            --head "$BRANCH"

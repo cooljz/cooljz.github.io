@@ -1,63 +1,19 @@
-# Astro Starter Kit: Blog
+# cooljz.github.io
 
-```sh
-npm create astro@latest -- --template blog
+个人网站与项目实验室，基于 Astro 7 静态构建，部署在 GitHub Pages。
+
+## 特性
+
+- **双气质主题**：默认跟随操作系统明暗偏好，支持手动切换（暖纸编辑部 / 深夜硬件工作台），`localStorage` 键名统一带 `cooljz-site:` 前缀以隔离同源子项目存储。
+- **可交互 MDX 积木**：内置 `Sidenote`（Tufte 页边旁注）、`Callout`（实证语义提示）、`DecisionLog`（架构取舍记录）、`MetricStrip`、`DataChart`（轻量交互 SVG 图表）与 `InteractiveFrame`（按需加载同源演示）。
+- **构建期自动封面与 AI 端点**：自动生成 `/og/*.png` 分享图、`/llms.txt`、`/llms-full.txt`、`/agent-spec.md`、每篇内容的 `.md` 源码端点与 `⌘K` 全文搜索索引。
+- **多通道发布流**：支持本地 Agent（见 [AGENTS.md](./AGENTS.md)）、GitHub Issue `ai-publish` 自动开 PR、以及 `Import GitHub Project` 一键导入外部仓库为项目展示页。
+
+## 常用命令
+
+```bash
+npm run dev            # 本地开发预览
+npm run verify         # 校验内容/脱敏红线并执行完整构建
+npm run new:post -- --slug hello --title "标题"
+npm run import:repo -- cooljz/<repo>
 ```
-
-> 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
-
-Features:
-
-- ✅ Minimal styling (make it your own!)
-- ✅ 100/100 Lighthouse performance
-- ✅ SEO-friendly with canonical URLs and Open Graph data
-- ✅ Sitemap support
-- ✅ RSS Feed support
-- ✅ Markdown & MDX support
-
-## 🚀 Project Structure
-
-Inside of your Astro project, you'll see the following folders and files:
-
-```text
-├── public/
-├── src/
-│   ├── assets/
-│   ├── components/
-│   ├── content/
-│   ├── layouts/
-│   └── pages/
-├── astro.config.mjs
-├── README.md
-├── package.json
-└── tsconfig.json
-```
-
-Astro looks for `.astro` or `.md` files in the `src/pages/` directory. Each page is exposed as a route based on its file name.
-
-There's nothing special about `src/components/`, but that's where we like to put any Astro/React/Vue/Svelte/Preact components.
-
-The `src/content/` directory contains "collections" of related Markdown and MDX documents. Use `getCollection()` to retrieve posts from `src/content/blog/`, and type-check your frontmatter using an optional schema. See [Astro's Content Collections docs](https://docs.astro.build/en/guides/content-collections/) to learn more.
-
-Any static assets, like images, can be placed in the `public/` directory.
-
-## 🧞 Commands
-
-All commands are run from the root of the project, from a terminal:
-
-| Command                   | Action                                           |
-| :------------------------ | :----------------------------------------------- |
-| `npm install`             | Installs dependencies                            |
-| `npm run dev`             | Starts local dev server at `localhost:4321`      |
-| `npm run build`           | Build your production site to `./dist/`          |
-| `npm run preview`         | Preview your build locally, before deploying     |
-| `npm run astro ...`       | Run CLI commands like `astro add`, `astro check` |
-| `npm run astro -- --help` | Get help using the Astro CLI                     |
-
-## 👀 Want to learn more?
-
-Check out [our documentation](https://docs.astro.build) or jump into our [Discord server](https://astro.build/chat).
-
-## Credit
-
-This theme is based off of the lovely [Bear Blog](https://github.com/HermanMartinus/bearblog/).

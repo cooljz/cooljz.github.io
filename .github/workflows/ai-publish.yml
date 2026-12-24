@@ -1,0 +1,103 @@
+name: AI Publish via Issue
+
+on:
+  issues:
+    types: [opened, labeled]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  publish:
+    if: >-
+      contains(github.event.issue.labels.*.name, 'ai-publish') &&
+      github.event.issue.user.login == github.repository_owner
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Extract MDX from Issue body
+        id: extract
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+        run: |
+          node - <<'EOF'
+          import fs from 'node:fs';
+          import path from 'node:path';
+
+          const body = process.env.ISSUE_BODY || '';
+          const targetMatch =
+            body.match(/^target:\s*(writing|projects)\s*$/im) ||
+            body.match(/###\s*发布目标[^\n]*\r?\n+\s*(writing|projects)\b/i);
+          const slugMatch =
+            body.match(/^slug:\s*([a-z0-9-]+)\s*$/im) ||
+            body.match(/###\s*URL Slug[^\n]*\r?\n+\s*([a-z0-9-]+)\b/i);
+          const fenceMatch = body.match(/```(?:mdx|markdown|md)\r?\n([\s\S]*?)\r?\n```/i);
+          const formContentMatch = body.match(/###\s*完整 MDX 内容[^\n]*\r?\n+([\s\S]*)$/);
+
+          let mdxBody = fenceMatch ? fenceMatch[1].trim() : '';
+          if (!mdxBody && formContentMatch) {
+            const rawSection = formContentMatch[1].trim();
+            const innerFence = rawSection.match(/^```(?:mdx|markdown|md)?\r?\n([\s\S]*?)\r?\n```$/i);
+            mdxBody = (innerFence ? innerFence[1] : rawSection).trim();
+          }
+
+          if (!targetMatch || !slugMatch || !mdxBody) {
+            console.error('Issue must include target (writing|projects), slug, and MDX content.');
+            process.exit(1);
+          }
+
+          const target = targetMatch[1].toLowerCase();
+          const slug = slugMatch[1].toLowerCase();
+          const mdx = mdxBody + '\n';
+          const relPath = path.join('src/content', target, `${slug}.mdx`);
+          fs.mkdirSync(path.dirname(relPath), { recursive: true });
+          fs.writeFileSync(relPath, mdx, 'utf8');
+
+          const out = process.env.GITHUB_OUTPUT;
+          fs.appendFileSync(out, `target=${target}\n`);
+          fs.appendFileSync(out, `slug=${slug}\n`);
+          fs.appendFileSync(out, `filepath=${relPath}\n`);
+          EOF
+
+      - name: Validate and build
+        run: npm run verify
+
+      - name: Create Pull Request
+        id: pr
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          BRANCH="ai-publish/${{ steps.extract.outputs.target }}-${{ steps.extract.outputs.slug }}-${{ github.event.issue.number }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add "${{ steps.extract.outputs.filepath }}"
+          git commit -m "publish(${{ steps.extract.outputs.target }}): ${{ steps.extract.outputs.slug }}"
+          git push -u origin "$BRANCH"
+          PR_URL=$(gh pr create \
+            --title "Publish: ${{ steps.extract.outputs.target }}/${{ steps.extract.outputs.slug }}" \
+            --body "Generated from #${{ github.event.issue.number }} via \`ai-publish\` workflow. Validation and \`astro build\` passed." \
+            --base main \
+            --head "$BRANCH")
+          echo "url=$PR_URL" >> "$GITHUB_OUTPUT"
+
+      - name: Comment PR link on Issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh issue comment "${{ github.event.issue.number }}" \
+            --body "校验与构建已通过，已自动创建发布 PR：${{ steps.pr.outputs.url }}"

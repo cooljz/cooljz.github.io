@@ -1,0 +1,125 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="404" description="页面不存在。">
+	<section class="not-found">
+		<div class="cat-wrap">
+			<button
+				type="button"
+				class="pixel-cat-btn"
+				id="pixel-cat"
+				aria-label="像素猫彩蛋"
+				title="点一下"
+			>
+				<!-- 16x14 crisp pixel cat with amber visor shades -->
+				<svg width="96" height="84" viewBox="0 0 16 14" shape-rendering="crispEdges" aria-hidden="true">
+					<!-- Ears -->
+					<rect x="2" y="1" width="2" height="2" fill="var(--ink)" />
+					<rect x="12" y="1" width="2" height="2" fill="var(--ink)" />
+					<rect x="3" y="2" width="1" height="1" fill="var(--accent)" />
+					<rect x="12" y="2" width="1" height="1" fill="var(--accent)" />
+					<!-- Head -->
+					<rect x="2" y="3" width="12" height="7" fill="var(--ink)" />
+					<rect x="1" y="4" width="14" height="5" fill="var(--ink)" />
+					<!-- Shades -->
+					<rect x="3" y="5" width="4" height="2" fill="var(--accent)" />
+					<rect x="9" y="5" width="4" height="2" fill="var(--accent)" />
+					<rect x="7" y="5" width="2" height="1" fill="var(--accent)" />
+					<rect x="4" y="5" width="1" height="1" fill="var(--bg)" />
+					<rect x="10" y="5" width="1" height="1" fill="var(--bg)" />
+					<!-- Nose & whiskers -->
+					<rect x="7" y="8" width="2" height="1" fill="var(--signal)" />
+					<rect x="0" y="7" width="1" height="1" fill="var(--ink-faint)" />
+					<rect x="15" y="7" width="1" height="1" fill="var(--ink-faint)" />
+					<!-- Paws -->
+					<rect x="3" y="10" width="10" height="2" fill="var(--ink)" />
+					<rect x="4" y="12" width="2" height="1" fill="var(--ink-muted)" />
+					<rect x="10" y="12" width="2" height="1" fill="var(--ink-muted)" />
+				</svg>
+			</button>
+			<span class="cat-status mono" id="cat-status">ERR_404 · IDLE</span>
+		</div>
+
+		<h1 class="mono">404</h1>
+		<p class="nf-copy">
+			这页不存在。可能上次整理时挪了路径，也可能它还躺在本地笔记库里，暂时没想好怎么写。
+		</p>
+		<div class="nf-actions">
+			<a href="/" class="btn btn--primary">回首页</a>
+			<a href="/writing/" class="btn">看文章</a>
+			<a href="/projects/" class="btn">看项目</a>
+		</div>
+	</section>
+</BaseLayout>
+
+<style>
+	.not-found {
+		max-width: 52ch;
+		padding: 3rem 0;
+	}
+
+	.cat-wrap {
+		display: inline-flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0.45rem;
+		margin-bottom: 1.25rem;
+	}
+
+	.pixel-cat-btn {
+		padding: 0.5rem 0.65rem;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-md);
+		background: var(--bg-elevated);
+		cursor: pointer;
+		transition: transform var(--dur-fast) var(--ease-crisp), border-color var(--dur-fast) var(--ease-crisp);
+	}
+
+	.pixel-cat-btn:hover {
+		border-color: var(--accent);
+	}
+
+	.pixel-cat-btn:active {
+		transform: translateY(2px);
+	}
+
+	.cat-status {
+		font-size: 0.72rem;
+		color: var(--ink-faint);
+	}
+
+	.not-found h1 {
+		margin: 0;
+		font-size: 2rem;
+		letter-spacing: -0.02em;
+	}
+
+	.nf-copy {
+		margin: 0.7rem 0 1.5rem;
+		color: var(--ink-muted);
+	}
+
+	.nf-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.55rem;
+	}
+</style>
+
+<script>
+	function bindCat() {
+		const btn = document.getElementById('pixel-cat');
+		const status = document.getElementById('cat-status');
+		if (!btn || !status || btn.dataset.bound) return;
+		btn.dataset.bound = '1';
+		const states = ['ERR_404 · IDLE', 'CAT_PING · 0.4ms', 'MEM_VAULT · NOT_PUBLIC', 'SIGNAL · OK'];
+		let i = 0;
+		btn.addEventListener('click', () => {
+			i = (i + 1) % states.length;
+			status.textContent = states[i];
+		});
+	}
+	bindCat();
+	document.addEventListener('astro:page-load', bindCat);
+</script>

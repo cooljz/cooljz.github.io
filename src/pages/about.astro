@@ -1,63 +1,73 @@
 ---
-import AboutHeroImage from '../assets/blog-placeholder-about.jpg';
-import Layout from '../layouts/BlogPost.astro';
+import { GITHUB_USER, REPO_URL, SITE_TITLE } from '../consts';
+import BaseLayout from '../layouts/BaseLayout.astro';
 ---
 
-<Layout
-	title="About Me"
-	description="Lorem ipsum dolor sit amet"
-	pubDate={new Date('August 08 2021')}
-	heroImage={AboutHeroImage}
+<BaseLayout
+	title="关于"
+	description="cooljz 在做什么、这个站点怎么运转，以及如何联系。"
+	ogImage="/og/home.png"
 >
-	<p>
-		Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut
-		labore et dolore magna aliqua. Vitae ultricies leo integer malesuada nunc vel risus commodo
-		viverra. Adipiscing enim eu turpis egestas pretium. Euismod elementum nisi quis eleifend quam
-		adipiscing. In hac habitasse platea dictumst vestibulum. Sagittis purus sit amet volutpat. Netus
-		et malesuada fames ac turpis egestas. Eget magna fermentum iaculis eu non diam phasellus
-		vestibulum lorem. Varius sit amet mattis vulputate enim. Habitasse platea dictumst quisque
-		sagittis. Integer quis auctor elit sed vulputate mi. Dictumst quisque sagittis purus sit amet.
-	</p>
+	<article class="about-shell">
+		<header class="page-head">
+			<div class="mono page-eyebrow">ABOUT / {SITE_TITLE}</div>
+			<h1>关于这里</h1>
+		</header>
 
-	<p>
-		Morbi tristique senectus et netus. Id semper risus in hendrerit gravida rutrum quisque non
-		tellus. Habitasse platea dictumst quisque sagittis purus sit amet. Tellus molestie nunc non
-		blandit massa. Cursus vitae congue mauris rhoncus. Accumsan tortor posuere ac ut. Fringilla urna
-		porttitor rhoncus dolor. Elit ullamcorper dignissim cras tincidunt lobortis. In cursus turpis
-		massa tincidunt dui ut ornare lectus. Integer feugiat scelerisque varius morbi enim nunc.
-		Bibendum neque egestas congue quisque egestas diam. Cras ornare arcu dui vivamus arcu felis
-		bibendum. Dignissim suspendisse in est ante in nibh mauris. Sed tempus urna et pharetra pharetra
-		massa massa ultricies mi.
-	</p>
+		<div class="prose">
+			<p>
+				我更关心事情底层是怎么运作的，而不只是最后呈现出来的样子。这里主要放我做过的小工具、实测验证过的笔记，以及一些还在拆解中的问题。
+			</p>
 
-	<p>
-		Mollis nunc sed id semper risus in. Convallis a cras semper auctor neque. Diam sit amet nisl
-		suscipit. Lacus viverra vitae congue eu consequat ac felis donec. Egestas integer eget aliquet
-		nibh praesent tristique magna sit amet. Eget magna fermentum iaculis eu non diam. In vitae
-		turpis massa sed elementum. Tristique et egestas quis ipsum suspendisse ultrices. Eget lorem
-		dolor sed viverra ipsum. Vel turpis nunc eget lorem dolor sed viverra. Posuere ac ut consequat
-		semper viverra nam. Laoreet suspendisse interdum consectetur libero id faucibus. Diam phasellus
-		vestibulum lorem sed risus ultricies tristique. Rhoncus dolor purus non enim praesent elementum
-		facilisis. Ultrices tincidunt arcu non sodales neque. Tempus egestas sed sed risus pretium quam
-		vulputate. Viverra suspendisse potenti nullam ac tortor vitae purus faucibus ornare. Fringilla
-		urna porttitor rhoncus dolor purus non. Amet dictum sit amet justo donec enim.
-	</p>
+			<h2>站内约定</h2>
+			<ul>
+				<li>
+					<strong>区分已实测与推测</strong>：文章顶部会标注结论状态（<code>已实测</code> /
+					<code>打磨中</code> / <code>个人判断</code> / <code>待验证</code>）。发现哪里有误，欢迎在 GitHub 提 Issue 指出。
+				</li>
+				<li>
+					<strong>项目与文章分开维护</strong>：前端小工具各自独立托管在 GitHub 仓库与同源 GitHub Pages 路径下，本站只做说明、决策记录与按需挂载，不重复复制业务代码。
+				</li>
+				<li>
+					<strong>面向人与 AI 同时可读</strong>：站点纯静态构建、无追踪脚本；同时提供
+					<a href="/llms.txt"><code>/llms.txt</code></a>、每篇内容的 <code>.md</code> 原始端点，以及
+					<a href="/agent-spec.md"><code>/agent-spec.md</code></a> 发布规范。
+				</li>
+			</ul>
 
-	<p>
-		Mattis ullamcorper velit sed ullamcorper morbi tincidunt. Tortor posuere ac ut consequat semper
-		viverra. Tellus mauris a diam maecenas sed enim ut sem viverra. Venenatis urna cursus eget nunc
-		scelerisque viverra mauris in. Arcu ac tortor dignissim convallis aenean et tortor at. Curabitur
-		gravida arcu ac tortor dignissim convallis aenean et tortor. Egestas tellus rutrum tellus
-		pellentesque eu. Fusce ut placerat orci nulla pellentesque dignissim enim sit amet. Ut enim
-		blandit volutpat maecenas volutpat blandit aliquam etiam. Id donec ultrices tincidunt arcu. Id
-		cursus metus aliquam eleifend mi.
-	</p>
+			<h2>如何联系与查看源码</h2>
+			<p>
+				所有公开项目和本站源码都在 GitHub：
+				<a href={`https://github.com/${GITHUB_USER}`} target="_blank" rel="noopener noreferrer">
+					github.com/{GITHUB_USER}
+				</a>
+				（本站仓库：<a href={REPO_URL} target="_blank" rel="noopener noreferrer">cooljz.github.io</a>）。
+			</p>
+		</div>
+	</article>
+</BaseLayout>
 
-	<p>
-		Tempus quam pellentesque nec nam aliquam sem. Risus at ultrices mi tempus imperdiet. Id porta
-		nibh venenatis cras sed felis eget velit. Ipsum a arcu cursus vitae. Facilisis magna etiam
-		tempor orci eu lobortis elementum. Tincidunt dui ut ornare lectus sit. Quisque non tellus orci
-		ac. Blandit libero volutpat sed cras. Nec tincidunt praesent semper feugiat nibh sed pulvinar
-		proin gravida. Egestas integer eget aliquet nibh praesent tristique magna.
-	</p>
-</Layout>
+<style>
+	.about-shell {
+		max-width: var(--prose-width);
+	}
+
+	.page-head {
+		padding-bottom: 1.25rem;
+		margin-bottom: 1.75rem;
+		border-bottom: 1px solid var(--border);
+	}
+
+	.page-eyebrow {
+		font-size: 0.76rem;
+		color: var(--ink-faint);
+		letter-spacing: 0.05em;
+		margin-bottom: 0.35rem;
+	}
+
+	.page-head h1 {
+		margin: 0;
+		font-size: 1.75rem;
+		letter-spacing: -0.02em;
+	}
+</style>

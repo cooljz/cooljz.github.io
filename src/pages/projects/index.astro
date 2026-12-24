@@ -1,0 +1,213 @@
+---
+import { PROJECT_STATUS_LABELS } from '../../consts';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getPublishedProjects } from '../../lib/content';
+
+const projects = await getPublishedProjects();
+---
+
+<BaseLayout
+	title="项目"
+	description="做过的小工具、浏览器插件与系统实验，附在线演示与源码说明。"
+	ogImage="/og/home.png"
+>
+	<header class="page-head">
+		<div class="mono page-eyebrow">PROJECTS / {projects.length} 项</div>
+		<h1>项目实验室</h1>
+		<p class="page-sub">
+			每个项目独立维护在各自的 GitHub 仓库里；部署到 GitHub Pages 的前端工具可以直接在项目页内试玩，或全屏打开。
+		</p>
+	</header>
+
+	<div class="projects-list">
+		{
+			projects.map((project, idx) => {
+				const st = PROJECT_STATUS_LABELS[project.data.status] ?? {
+					label: project.data.status,
+					tone: 'muted',
+				};
+				return (
+					<article class="project-row">
+						<div class="project-index mono">P{String(idx + 1).padStart(2, '0')}</div>
+						<div class="project-content">
+							<div class="project-meta mono">
+								<span class="status-pill">
+									<span
+										class:list={[
+											'led',
+											st.tone === 'signal'
+												? 'led--signal'
+												: st.tone === 'accent'
+													? 'led--accent'
+													: '',
+										]}
+									/>
+									{st.label}
+								</span>
+								{project.data.stack.map((tech) => (
+									<span class="stack-item">{tech}</span>
+								))}
+							</div>
+
+							<h2 class="project-title">
+								<a href={`/projects/${project.id}/`}>{project.data.title}</a>
+							</h2>
+							<p class="project-summary">{project.data.summary}</p>
+
+							{project.data.highlights.length > 0 && (
+								<ul class="project-highlights">
+									{project.data.highlights.map((h) => (
+										<li>{h}</li>
+									))}
+								</ul>
+							)}
+
+							<div class="project-actions">
+								<a href={`/projects/${project.id}/`} class="btn btn--primary">
+									查看实现
+								</a>
+								{project.data.demoUrl && (
+									<a
+										href={project.data.demoUrl}
+										target="_blank"
+										rel="noopener noreferrer"
+										class="btn"
+									>
+										打开试试 ↗
+									</a>
+								)}
+								{project.data.repoUrl && (
+									<a
+										href={project.data.repoUrl}
+										target="_blank"
+										rel="noopener noreferrer"
+										class="btn btn--ghost mono"
+									>
+										GitHub 源码
+									</a>
+								)}
+							</div>
+						</div>
+					</article>
+				);
+			})
+		}
+	</div>
+</BaseLayout>
+
+<style>
+	.page-head {
+		padding-bottom: 1.5rem;
+		margin-bottom: 1.75rem;
+		border-bottom: 1px solid var(--border);
+	}
+
+	.page-eyebrow {
+		font-size: 0.76rem;
+		color: var(--ink-faint);
+		letter-spacing: 0.05em;
+		margin-bottom: 0.35rem;
+	}
+
+	.page-head h1 {
+		margin: 0;
+		font-size: 1.75rem;
+		letter-spacing: -0.02em;
+	}
+
+	.page-sub {
+		margin: 0.45rem 0 0;
+		max-width: 62ch;
+		font-size: 0.93rem;
+		color: var(--ink-muted);
+	}
+
+	.projects-list {
+		display: flex;
+		flex-direction: column;
+		gap: 1.25rem;
+	}
+
+	.project-row {
+		display: grid;
+		grid-template-columns: 72px minmax(0, 1fr);
+		gap: 0.75rem 1.25rem;
+		padding: 1.35rem;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-md);
+		background: var(--bg-elevated);
+	}
+
+	.project-index {
+		font-size: 0.85rem;
+		color: var(--ink-faint);
+		padding-top: 0.15rem;
+	}
+
+	.project-meta {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.45rem 0.75rem;
+		font-size: 0.76rem;
+		color: var(--ink-muted);
+		margin-bottom: 0.55rem;
+	}
+
+	.status-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.38rem;
+		color: var(--ink);
+	}
+
+	.stack-item {
+		color: var(--ink-faint);
+	}
+
+	.project-title {
+		margin: 0;
+		font-size: 1.28rem;
+		line-height: 1.32;
+	}
+
+	.project-title a {
+		text-decoration: none;
+	}
+
+	.project-title a:hover {
+		color: var(--accent);
+	}
+
+	.project-summary {
+		margin: 0.45rem 0 0;
+		font-size: 0.95rem;
+		color: var(--ink-muted);
+	}
+
+	.project-highlights {
+		margin: 0.85rem 0 0;
+		padding: 0.75rem 0 0 1.15rem;
+		border-top: 1px dashed var(--border);
+		font-size: 0.88rem;
+		color: var(--ink-muted);
+	}
+
+	.project-highlights li + li {
+		margin-top: 0.25rem;
+	}
+
+	.project-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.55rem;
+		margin-top: 1.15rem;
+	}
+
+	@media (max-width: 640px) {
+		.project-row {
+			grid-template-columns: 1fr;
+			padding: 1.05rem;
+		}
+	}
+</style>

@@ -1,59 +1,450 @@
 ---
-import BaseHead from '../components/BaseHead.astro';
-import Footer from '../components/Footer.astro';
-import Header from '../components/Header.astro';
-import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
+import FormattedDate from '../components/FormattedDate.astro';
+import {
+	EPISTEMIC_LABELS,
+	KIND_LABELS,
+	PROJECT_STATUS_LABELS,
+	SITE_DESCRIPTION,
+	SITE_SUBTITLE,
+	SITE_TITLE,
+} from '../consts';
+import nowData from '../data/now.json';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getPublishedProjects, getPublishedWriting } from '../lib/content';
+import { renderHeaderGeometrySvg } from '../lib/cover';
+
+const posts = await getPublishedWriting();
+const projects = await getPublishedProjects();
+const featuredProjects = projects.slice(0, 3);
+const recentPosts = posts.slice(0, 8);
+const headerGeo = renderHeaderGeometrySvg('cooljz-workbench-home');
 ---
 
-<!doctype html>
-<html lang="en">
-	<head>
-		<BaseHead title={SITE_TITLE} description={SITE_DESCRIPTION} />
-	</head>
-	<body>
-		<Header />
-		<main>
-			<h1>🧑‍🚀 Hello, Astronaut!</h1>
-			<p>
-				Welcome to the official <a href="https://astro.build/">Astro</a> blog starter template. This
-				template serves as a lightweight, minimally-styled starting point for anyone looking to
-				build a personal website, blog, or portfolio with Astro.
+<BaseLayout title={SITE_TITLE} description={SITE_DESCRIPTION} ogImage="/og/home.png">
+	<section class="hero">
+		<div class="hero-copy">
+			<div class="hero-eyebrow mono">
+				<span class="led led--signal" aria-hidden="true"></span>
+				<span>cooljz.github.io</span>
+				<span class="sep">/</span>
+				<span>notes · tools · experiments</span>
+			</div>
+			<h1 class="hero-title">{SITE_SUBTITLE}</h1>
+			<p class="hero-lead">
+				这里记录做过的东西、实测验证过的想法，以及一些还在拆解中的问题。哪些是验证过的、哪些只是阶段判断，会尽量标清楚。
 			</p>
-			<p>
-				This template comes with a few integrations already configured in your{' '}
-				<code>astro.config.mjs</code> file. You can customize your setup with{' '}
-				<a href="https://astro.build/integrations">Astro Integrations</a> to add tools like
-				Tailwind, React, or Vue to your project.
-			</p>
-			<p>Here are a few ideas on how to get started with the template:</p>
-			<ul>
-				<li>
-					Edit this page in <code>src/pages/index.astro</code>
-				</li>
-				<li>
-					Edit the site header items in <code>src/components/Header.astro</code>
-				</li>
-				<li>
-					Add your name to the footer in <code>src/components/Footer.astro</code>
-				</li>
-				<li>
-					Check out the included blog posts in <code>src/content/blog/</code>
-				</li>
-				<li>
-					Customize the blog post page layout in <code>src/layouts/BlogPost.astro</code>
-				</li>
-			</ul>
-			<p>
-				Have fun! If you get stuck, remember to{' '}
-				<a href="https://docs.astro.build/">read the docs</a> or{' '}
-				<a href="https://astro.build/chat">join us on Discord</a> to ask questions.
-			</p>
-			<p>
-				Looking for a blog template with a bit more personality? Check out{' '}
-				<a href="https://github.com/Charca/astro-blog-template">astro-blog-template</a> by{' '}
-				<a href="https://twitter.com/Charca">Maxi Ferreira</a>.
-			</p>
-		</main>
-		<Footer />
-	</body>
-</html>
+		</div>
+		<div class="hero-specimen" set:html={headerGeo} />
+	</section>
+
+	<section class="block" aria-labelledby="projects-heading">
+		<div class="section-head">
+			<h2 id="projects-heading" class="section-label">
+				<span class="idx">01</span>
+				<span>项目 / Projects</span>
+			</h2>
+			<a href="/projects/" class="section-more">全部 ({projects.length}) →</a>
+		</div>
+
+		{
+			featuredProjects.length > 0 ? (
+				<div class="project-grid">
+					{featuredProjects.map((project) => {
+						const st = PROJECT_STATUS_LABELS[project.data.status] ?? { label: project.data.status, tone: 'muted' };
+						return (
+							<article class:list={['proj-panel', { 'proj-panel--featured': project.data.featured }]}>
+								<div class="proj-top">
+									<div class="proj-status mono">
+										<span class:list={['led', st.tone === 'signal' ? 'led--signal' : st.tone === 'accent' ? 'led--accent' : '']} />
+										<span>{st.label}</span>
+									</div>
+									<div class="proj-stack mono">
+										{project.data.stack.slice(0, 4).map((tech) => (
+											<span>{tech}</span>
+										))}
+									</div>
+								</div>
+
+								<h3 class="proj-title">
+									<a href={`/projects/${project.id}/`}>{project.data.title}</a>
+								</h3>
+								<p class="proj-summary">{project.data.summary}</p>
+
+								{project.data.highlights.length > 0 && (
+									<ul class="proj-highlights">
+										{project.data.highlights.slice(0, 3).map((item) => (
+											<li>{item}</li>
+										))}
+									</ul>
+								)}
+
+								<div class="proj-actions">
+									<a href={`/projects/${project.id}/`} class="btn btn--primary">
+										查看实现
+									</a>
+									{project.data.demoUrl && (
+										<a
+											href={project.data.demoUrl}
+											target="_blank"
+											rel="noopener noreferrer"
+											class="btn"
+										>
+											打开试试 ↗
+										</a>
+									)}
+									{project.data.repoUrl && (
+										<a
+											href={project.data.repoUrl}
+											target="_blank"
+											rel="noopener noreferrer"
+											class="btn btn--ghost mono"
+										>
+											源码
+										</a>
+									)}
+								</div>
+							</article>
+						);
+					})}
+				</div>
+			) : (
+				<p class="empty-note">暂未发布公开项目。</p>
+			)
+		}
+	</section>
+
+	<section class="block" aria-labelledby="writing-heading">
+		<div class="section-head">
+			<h2 id="writing-heading" class="section-label">
+				<span class="idx">02</span>
+				<span>文章与记录 / Writing</span>
+			</h2>
+			<a href="/writing/" class="section-more">全部 ({posts.length}) →</a>
+		</div>
+
+		{
+			recentPosts.length > 0 ? (
+				<ol class="ledger">
+					{recentPosts.map((post) => {
+						const ep = EPISTEMIC_LABELS[post.data.epistemic];
+						return (
+							<li class="ledger-row">
+								<div class="ledger-date">
+									<FormattedDate date={post.data.pubDate} />
+								</div>
+								<div class="ledger-main">
+									<div class="ledger-title-line">
+										<a href={`/writing/${post.id}/`} class="ledger-title">
+											{post.data.title}
+										</a>
+										<span class="ledger-badges">
+											<span class="badge">{KIND_LABELS[post.data.kind] ?? post.data.kind}</span>
+											{ep && (
+												<span
+													class:list={[
+														'badge',
+														post.data.epistemic === 'verified'
+															? 'badge--signal'
+															: post.data.epistemic === 'unverified'
+																? 'badge--accent'
+																: '',
+													]}
+													title={ep.hint}
+												>
+													{ep.label}
+												</span>
+											)}
+										</span>
+									</div>
+									<p class="ledger-desc">{post.data.description}</p>
+								</div>
+							</li>
+						);
+					})}
+				</ol>
+			) : (
+				<p class="empty-note">还没有公开文章。</p>
+			)
+		}
+	</section>
+
+	<section class="block now-block" aria-labelledby="now-heading">
+		<div class="section-head">
+			<h2 id="now-heading" class="section-label">
+				<span class="idx">03</span>
+				<span>近期状态 / Now</span>
+			</h2>
+			<span class="section-more mono">更新于 {nowData.updated}</span>
+		</div>
+		<div class="now-grid">
+			{
+				nowData.items.map((item) => (
+					<div class="now-item">
+						<div class="now-label mono">{item.label}</div>
+						<p class="now-text">
+							{item.text}
+							{item.href && (
+								<>
+									{' '}
+									<a href={item.href} class="mono now-link">
+										详情 →
+									</a>
+								</>
+							)}
+						</p>
+					</div>
+				))
+			}
+		</div>
+	</section>
+</BaseLayout>
+
+<style>
+	.hero {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 260px;
+		align-items: end;
+		gap: 1.5rem 2.5rem;
+		padding-bottom: 2rem;
+		margin-bottom: 2.5rem;
+		border-bottom: 1px solid var(--border);
+	}
+
+	.hero-eyebrow {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+		font-size: 0.78rem;
+		color: var(--ink-faint);
+		margin-bottom: 0.75rem;
+	}
+
+	.hero-eyebrow .sep {
+		color: var(--border-strong);
+	}
+
+	.hero-title {
+		margin: 0;
+		font-size: clamp(1.5rem, 2.8vw, 2.05rem);
+		line-height: 1.3;
+		letter-spacing: -0.02em;
+		font-weight: 700;
+		color: var(--ink);
+	}
+
+	.hero-lead {
+		margin: 0.75rem 0 0;
+		max-width: 60ch;
+		font-size: 0.96rem;
+		color: var(--ink-muted);
+	}
+
+	.hero-specimen {
+		width: 100%;
+		opacity: 0.92;
+	}
+
+	.block {
+		margin-bottom: 3rem;
+	}
+
+	.block:last-child {
+		margin-bottom: 0;
+	}
+
+	/* Project panels */
+	.project-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+		gap: 1rem;
+	}
+
+	.proj-panel {
+		display: flex;
+		flex-direction: column;
+		padding: 1.15rem 1.25rem;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-md);
+		background: var(--bg-elevated);
+		transition: border-color var(--dur-fast) var(--ease-crisp);
+	}
+
+	.proj-panel:hover {
+		border-color: var(--border-strong);
+	}
+
+	.proj-panel--featured {
+		border-color: var(--border-strong);
+	}
+
+	.proj-top {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		margin-bottom: 0.7rem;
+		font-size: 0.74rem;
+		color: var(--ink-muted);
+	}
+
+	.proj-status {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+	}
+
+	.proj-stack {
+		display: inline-flex;
+		flex-wrap: wrap;
+		gap: 0.45rem;
+		color: var(--ink-faint);
+	}
+
+	.proj-title {
+		margin: 0;
+		font-size: 1.16rem;
+		line-height: 1.35;
+	}
+
+	.proj-title a {
+		text-decoration: none;
+	}
+
+	.proj-title a:hover {
+		color: var(--accent);
+	}
+
+	.proj-summary {
+		margin: 0.45rem 0 0;
+		font-size: 0.92rem;
+		color: var(--ink-muted);
+	}
+
+	.proj-highlights {
+		margin: 0.85rem 0 0;
+		padding: 0.75rem 0 0 1.1rem;
+		border-top: 1px dashed var(--border);
+		font-size: 0.85rem;
+		color: var(--ink-muted);
+	}
+
+	.proj-highlights li + li {
+		margin-top: 0.28rem;
+	}
+
+	.proj-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
+		margin-top: auto;
+		padding-top: 1.05rem;
+	}
+
+	/* Writing ledger */
+	.ledger {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+	}
+
+	.ledger-row {
+		display: grid;
+		grid-template-columns: 110px minmax(0, 1fr);
+		gap: 0.4rem 1.25rem;
+		padding: 0.9rem 0;
+		border-bottom: 1px solid var(--border);
+	}
+
+	.ledger-row:first-child {
+		padding-top: 0.2rem;
+	}
+
+	.ledger-date {
+		font-size: 0.82rem;
+		color: var(--ink-faint);
+		padding-top: 0.16rem;
+	}
+
+	.ledger-title-line {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0.45rem 0.7rem;
+	}
+
+	.ledger-title {
+		font-size: 1.02rem;
+		font-weight: 600;
+		text-decoration: none;
+	}
+
+	.ledger-title:hover {
+		color: var(--accent);
+	}
+
+	.ledger-badges {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+	}
+
+	.ledger-desc {
+		margin: 0.3rem 0 0;
+		font-size: 0.89rem;
+		color: var(--ink-muted);
+	}
+
+	/* Now strip */
+	.now-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+		gap: 1rem;
+	}
+
+	.now-item {
+		padding: 0.85rem 1rem;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-md);
+		background: var(--bg-elevated);
+	}
+
+	.now-label {
+		font-size: 0.74rem;
+		color: var(--accent);
+		margin-bottom: 0.3rem;
+	}
+
+	.now-text {
+		margin: 0;
+		font-size: 0.88rem;
+		color: var(--ink-muted);
+	}
+
+	.now-link {
+		font-size: 0.78rem;
+		color: var(--ink);
+	}
+
+	.empty-note {
+		color: var(--ink-faint);
+		font-size: 0.9rem;
+	}
+
+	@media (max-width: 820px) {
+		.hero {
+			grid-template-columns: 1fr;
+			gap: 1.25rem;
+		}
+		.hero-specimen {
+			max-width: 240px;
+		}
+	}
+
+	@media (max-width: 640px) {
+		.ledger-row {
+			grid-template-columns: 1fr;
+			gap: 0.25rem;
+		}
+	}
+</style>

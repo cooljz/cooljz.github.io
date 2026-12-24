@@ -1,0 +1,83 @@
+---
+title: "重新搭建这个站：静态工作台与多 AI 发布流"
+description: "记录我如何把空白的 Astro 模板改造成面向阅读、交互演示与多 AI 协同发布的个人网站，以及同源 GitHub Pages 的结构取舍。"
+pubDate: 2026-12-24
+kind: "log"
+epistemic: "working"
+tags: ["astro", "workflow", "ai-native", "architecture"]
+relatedProjects: ["card-helper"]
+draft: false
+---
+
+import Callout from '../../components/mdx/Callout.astro';
+import DataChart from '../../components/mdx/DataChart.astro';
+import DecisionLog from '../../components/mdx/DecisionLog.astro';
+import MetricStrip from '../../components/mdx/MetricStrip.astro';
+import Sidenote from '../../components/mdx/Sidenote.astro';
+
+传统个人博客很容易滑向两个极端：要么是把所有文章和项目拍扁在同一条时间线里的白板列表，要么是塞满炫技动效却让人不想读下去的模板页。重做这个站时，我只定了三条硬约束：**首屏秒开、项目能直接试玩、本地 Agent 和网页端 AI 都能顺畅发文。**
+
+<MetricStrip
+	items={[
+		{ label: '核心框架', value: 'Astro 7', note: '静态构建，默认零前端 JS' },
+		{ label: '交互积木', value: '6', unit: '个', note: 'MDX 按需引入' },
+		{ label: '发布通道', value: '3', unit: '轨', tone: 'signal', note: '本地 CLI / Issue Action / 预留 MCP' },
+		{ label: '追踪脚本', value: '0', tone: 'signal', note: '无第三方统计与广告' },
+	]}
+/>
+
+## 为什么把文章页做成带旁注与积木的出版物
+
+写技术复盘或工具记录时，很多细节放在正文里会打断节奏，丢去文末脚注又逼着人上下翻页。<Sidenote label="1">在宽度超过 1120px 的桌面屏幕上，这条旁注会自动浮在右侧栏；在手机上则折叠成行内开关，不靠 JavaScript 排版。</Sidenote>因此我直接把 Tufte 风格的页边旁注做成了一个单行 MDX 组件。
+
+同样地，数据对比和架构取舍也不该只能贴死截图。下面是内置轻量 SVG 图表组件的直接渲染效果（无需加载几百 KB 的图表库，悬停数据点即可读数）：
+
+<DataChart
+	type="bar"
+	title="不同发布通道的客户端覆盖与接入成本（示意图）"
+	unit="分"
+	labels={["本地 Agent", "Claude / GPT 网页", "Gemini App", "手机快捷导入"]}
+	series={[
+		{ name: '仓库契约 + GitHub Actions', values: [10, 8, 8, 9], tone: 'signal' },
+		{ name: '统一 Remote MCP（二期）', values: [10, 10, 3, 8], tone: 'accent' },
+	]}
+	caption="评分仅用于直观对比各通道在不同端的可用度：GitHub Actions 负责 100% 兜底，二期远程 MCP 负责把支持它的客户端体验拉满。"
+/>
+
+<Callout type="verified" title="关于 GitHub Pages 同源路径的机制确认">
+	主站部署在 <code>cooljz.github.io/</code>，独立项目仓库（如 <code>cooljz/card-helper</code>）开启 Pages 后会落在 <code>cooljz.github.io/card-helper/</code>。两者共享同一个 Origin：既不需要把工具代码复制进博客仓库维护双份，又能直接通过同源 iframe 按需嵌入，且本站项目详情页统一走 <code>/projects/&lt;slug&gt;/</code>，完全避开根路径冲突。
+</Callout>
+
+## 站内关键技术取舍
+
+<DecisionLog
+	title="Phase 1 架构决策"
+	items={[
+		{
+			choice: '保持 Astro + 原生 CSS Design Tokens，不引入重型 UI 框架',
+			rejected: 'React SPA + 重型组件库 + 第三方全文搜索后端',
+			reason: '内容站的核心体验是加载速度与排版控制力；搜索直接用构建期静态 JSON 索引配合 ⌘K 面板，中英文离线秒搜，dev 与 prod 行为一致。',
+			verified: true,
+		},
+		{
+			choice: 'localStorage 键名统一加 cooljz-site: 前缀',
+			rejected: '使用通用的 theme 等裸键名',
+			reason: '同一 GitHub 账号下的所有 GitHub Pages 项目共享同一个 Origin 与 localStorage 命名空间，加前缀可以彻底防止主站与子项目工具的数据互相覆盖。',
+			verified: true,
+		},
+		{
+			choice: '主站先落地 AGENTS.md + GitHub Actions，二期再做 Vault + 主站统一 MCP',
+			rejected: '一开始就强绑定自建服务端',
+			reason: '先保证静态站和所有端（含暂不支持自定义远程 MCP 的 Gemini App）都能闭环发布；等主站稳定后，再通过 Cloudflare Workers 或 VPS 套一层统一 MCP 服务同时接管 Vault 和本站。',
+			verified: false,
+		},
+	]}
+/>
+
+## 给 AI 看的入口
+
+如果你或某个外部 AI 需要读取本站内容，可以直接访问：
+
+- 总索引：[/llms.txt](/llms.txt) 与全量纯文本 [/llms-full.txt](/llms-full.txt)
+- 实时同步的发布规范：[/agent-spec.md](/agent-spec.md)
+- 每篇文章与项目页右上角的「复制 Markdown」按钮，或直接在路径末尾把 `/` 换成 `.md`（例如本文的源码地址就是 [/writing/building-this-site.md](/writing/building-this-site.md)）。

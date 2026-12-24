@@ -1,0 +1,73 @@
+:root {
+	/* Light theme — 暖纸编辑部 (Warm Editorial Paper) */
+	--bg: #f4f2ec;
+	--bg-elevated: #faf8f4;
+	--bg-subtle: #ebe7de;
+	--bg-code: #eeeae0;
+	--ink: #1c2024;
+	--ink-muted: #555c65;
+	--ink-faint: #7b828b;
+	--border: #dcd6ca;
+	--border-strong: #c2bab0;
+	--accent: #c4571c;
+	--accent-hover: #a64612;
+	--accent-soft: rgba(196, 87, 28, 0.1);
+	--signal: #1b837f;
+	--signal-soft: rgba(27, 131, 127, 0.11);
+	--warn: #b4690e;
+	--warn-soft: rgba(180, 105, 14, 0.11);
+	--dot-grid: rgba(28, 32, 36, 0.075);
+	--backdrop: rgba(20, 22, 25, 0.42);
+
+	/* Typography */
+	--font-sans: var(--font-atkinson), 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans CJK SC', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+	--font-mono: 'JetBrains Mono', 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
+
+	/* Layout geometry */
+	--max-width: 1080px;
+	--prose-width: 68ch;
+	--sidenote-width: 248px;
+	--radius-sm: 4px;
+	--radius-md: 6px;
+	--radius-lg: 8px;
+
+	/* Motion — crisp hardware detent */
+	--ease-crisp: cubic-bezier(0.2, 0.8, 0.2, 1);
+	--dur-fast: 110ms;
+	--dur-mid: 180ms;
+}
+
+:root[data-theme='dark'] {
+	/* Dark theme — 深夜硬件工作台 (Matte Slate Workbench) */
+	--bg: #141619;
+	--bg-elevated: #1a1d22;
+	--bg-subtle: #20242b;
+	--bg-code: #181b20;
+	--ink: #e6e4dd;
+	--ink-muted: #989da6;
+	--ink-faint: #6b717c;
+	--border: #2a2e36;
+	--border-strong: #3d434f;
+	--accent: #e89b3c;
+	--accent-hover: #f2ae58;
+	--accent-soft: rgba(232, 155, 60, 0.13);
+	--signal: #38d4d1;
+	--signal-soft: rgba(56, 212, 209, 0.12);
+	--warn: #e0a040;
+	--warn-soft: rgba(224, 160, 64, 0.13);
+	--dot-grid: rgba(230, 228, 221, 0.065);
+	--backdrop: rgba(6, 7, 9, 0.68);
+}
+
+/* Shiki dual-theme wiring */
+.astro-code,
+.astro-code span {
+	color: var(--shiki-light);
+	background-color: transparent;
+}
+
+:root[data-theme='dark'] .astro-code,
+:root[data-theme='dark'] .astro-code span {
+	color: var(--shiki-dark);
+	background-color: transparent;
+}
