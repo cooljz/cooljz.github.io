@@ -1,7 +1,7 @@
 ---
 import { PROJECT_STATUS_LABELS } from '../../consts';
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import { getPublishedProjects } from '../../lib/content';
+import { getPublishedProjects, resolveDemoTarget } from '../../lib/content';
 
 const projects = await getPublishedProjects();
 ---
@@ -26,6 +26,7 @@ const projects = await getPublishedProjects();
 					label: project.data.status,
 					tone: 'muted',
 				};
+				const demoTarget = resolveDemoTarget(project.data.demoUrl);
 				return (
 					<article class="project-row">
 						<div class="project-index mono">P{String(idx + 1).padStart(2, '0')}</div>
@@ -66,9 +67,9 @@ const projects = await getPublishedProjects();
 								<a href={`/projects/${project.id}/`} class="btn btn--primary">
 									查看实现
 								</a>
-								{project.data.demoUrl && (
+								{demoTarget && (
 									<a
-										href={project.data.demoUrl}
+										href={demoTarget.href}
 										target="_blank"
 										rel="noopener noreferrer"
 										class="btn"

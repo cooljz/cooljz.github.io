@@ -1,4 +1,7 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { getCollection, type CollectionEntry } from 'astro:content';
+import { SITE_URL } from '../consts';
 
 export type WritingEntry = CollectionEntry<'writing'>;
 export type ProjectEntry = CollectionEntry<'projects'>;
@@ -73,6 +76,22 @@ export function buildRawWritingMarkdown(entry: WritingEntry): string {
 		relatedProjects: entry.data.relatedProjects,
 	});
 	return `${fm}\n\n${(entry.body ?? '').trim()}\n`;
+}
+
+export function resolveDemoTarget(demoUrl: string | undefined): { href: string; bundled: boolean } | null {
+	if (!demoUrl) return null;
+	if (demoUrl.startsWith(`${SITE_URL}/`)) {
+		try {
+			const pathname = new URL(demoUrl).pathname;
+			const rel = pathname.replace(/^\/+|\/+$/g, '');
+			if (rel && fs.existsSync(path.resolve('public', rel, 'index.html'))) {
+				return { href: pathname, bundled: true };
+			}
+		} catch {
+			// fall back to original URL
+		}
+	}
+	return { href: demoUrl, bundled: false };
 }
 
 export function buildRawProjectMarkdown(entry: ProjectEntry): string {

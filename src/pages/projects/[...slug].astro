@@ -7,6 +7,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import {
 	getPublishedProjects,
 	getPublishedWriting,
+	resolveDemoTarget,
 	type ProjectEntry,
 } from '../../lib/content';
 
@@ -31,6 +32,7 @@ const st = PROJECT_STATUS_LABELS[project.data.status] ?? {
 const allPosts = await getPublishedWriting();
 const relatedPosts = allPosts.filter((post) => post.data.relatedProjects.includes(project.id));
 const rawMdPath = `/projects/${project.id}.md`;
+const demoTarget = resolveDemoTarget(project.data.demoUrl);
 ---
 
 <BaseLayout
@@ -75,9 +77,9 @@ const rawMdPath = `/projects/${project.id}.md`;
 			</dl>
 
 			<div class="spec-actions">
-				{project.data.demoUrl && (
+				{demoTarget && (
 					<a
-						href={project.data.demoUrl}
+						href={demoTarget.href}
 						target="_blank"
 						rel="noopener noreferrer"
 						class="btn btn--primary"
@@ -102,15 +104,20 @@ const rawMdPath = `/projects/${project.id}.md`;
 		</header>
 
 		{
-			project.data.demoUrl && project.data.embedDemo && (
+			demoTarget && project.data.embedDemo && (
 				<div class="demo-embed-wrap">
 					<InteractiveFrame
-						src={project.data.demoUrl}
+						src={demoTarget.href}
+						displayUrl={project.data.demoUrl}
 						title={`${project.data.title} · 同源实时嵌入`}
 						height={project.data.demoHeight}
 						repoUrl={project.data.repoUrl}
 						lazy={true}
-						note="该工具由独立仓库直接部署在 GitHub Pages，点击即可在当前页按需挂载试玩，不阻塞首屏加载。"
+						note={
+							demoTarget.bundled
+								? '该交互工坊直接内置于本站静态目录，点击即可在当前页按需挂载试玩，不阻塞首屏加载。'
+								: '该工具由独立仓库直接部署在 GitHub Pages，点击即可在当前页按需挂载试玩，不阻塞首屏加载。'
+						}
 					/>
 				</div>
 			)

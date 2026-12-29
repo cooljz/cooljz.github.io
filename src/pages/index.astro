@@ -10,7 +10,7 @@ import {
 } from '../consts';
 import nowData from '../data/now.json';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { getPublishedProjects, getPublishedWriting } from '../lib/content';
+import { getPublishedProjects, getPublishedWriting, resolveDemoTarget } from '../lib/content';
 import { renderHeaderGeometrySvg } from '../lib/cover';
 
 const posts = await getPublishedWriting();
@@ -51,6 +51,7 @@ const headerGeo = renderHeaderGeometrySvg('cooljz-workbench-home');
 				<div class="project-grid">
 					{featuredProjects.map((project) => {
 						const st = PROJECT_STATUS_LABELS[project.data.status] ?? { label: project.data.status, tone: 'muted' };
+						const demoTarget = resolveDemoTarget(project.data.demoUrl);
 						return (
 							<article class:list={['proj-panel', { 'proj-panel--featured': project.data.featured }]}>
 								<div class="proj-top">
@@ -82,9 +83,9 @@ const headerGeo = renderHeaderGeometrySvg('cooljz-workbench-home');
 									<a href={`/projects/${project.id}/`} class="btn btn--primary">
 										查看实现
 									</a>
-									{project.data.demoUrl && (
+									{demoTarget && (
 										<a
-											href={project.data.demoUrl}
+											href={demoTarget.href}
 											target="_blank"
 											rel="noopener noreferrer"
 											class="btn"

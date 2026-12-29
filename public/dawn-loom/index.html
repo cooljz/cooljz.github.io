@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>dawn-loom · 晨光弹珠音画工坊</title>
+  <meta name="description" content="离线零依赖的交互式物理弹珠音乐沙盒。手绘琴键、欧几里得发射器、交替分流闸、引力井与传送回环。">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Studio Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="brand" aria-label="dawn-loom">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <strong>dawn-loom</strong>
+        </span>
+        <div class="preset-group" id="presetGroup" role="tablist" aria-label="预设场景"></div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="transport-group">
+          <button type="button" class="btn btn-icon" id="btnPlay" title="播放 / 暂停 (Space)" aria-pressed="true">暂停</button>
+          <button type="button" class="btn btn-icon" id="btnClearMarbles" title="清空弹珠">清空</button>
+          <button type="button" class="btn btn-icon" id="btnUndo" title="撤销 (Ctrl+Z)" disabled>撤销</button>
+          <button type="button" class="btn btn-icon" id="btnRedo" title="重做 (Ctrl+Y)" disabled>重做</button>
+        </div>
+
+        <button type="button" class="btn audio-pill" id="btnAudio" title="开启或静音声音">
+          <span class="audio-dot" aria-hidden="true"></span>
+          <span id="audioLabel">点击开启声音</span>
+        </button>
+
+        <button type="button" class="btn badge-btn" id="btnPostcard" title="打开音符明信片 (K)">
+          <span class="badge-dot" aria-hidden="true"></span>
+          <span>2026·12·29</span>
+        </button>
+
+        <button type="button" class="btn btn-icon" id="btnShare" title="复制分享链接">分享</button>
+        <button type="button" class="btn btn-icon" id="btnExport" title="导出 PNG 明信片">明信片</button>
+        <button type="button" class="btn btn-icon" id="btnTheme" title="切换暖纸 / 深夜主题">深夜</button>
+      </div>
+    </header>
+
+    <!-- Main Studio Workspace -->
+    <main class="workspace">
+      <!-- Left Tool Rail -->
+      <aside class="tool-rail" aria-label="绘图工具">
+        <button type="button" class="tool-btn is-active" data-tool="select" title="选择 / 拖动 (V)">
+          <span class="tool-sym" aria-hidden="true">↖</span>
+          <span class="tool-lbl">选择</span>
+        </button>
+        <button type="button" class="tool-btn" data-tool="chime" title="拖拽画琴键 (C)">
+          <span class="tool-sym" aria-hidden="true">╱</span>
+          <span class="tool-lbl">琴键</span>
+        </button>
+        <button type="button" class="tool-btn" data-tool="emitter" title="放置发射器 (E)">
+          <span class="tool-sym" aria-hidden="true">◉</span>
+          <span class="tool-lbl">发射</span>
+        </button>
+        <button type="button" class="tool-btn" data-tool="bumper" title="放置打击乐缓冲器 (B)">
+          <span class="tool-sym" aria-hidden="true">◎</span>
+          <span class="tool-lbl">鼓点</span>
+        </button>
+        <button type="button" class="tool-btn" data-tool="well" title="放置引力 / 斥力井 (W)">
+          <span class="tool-sym" aria-hidden="true">⊕</span>
+          <span class="tool-lbl">引力</span>
+        </button>
+        <button type="button" class="tool-btn" data-tool="gate" title="放置交替分流闸 (G)">
+          <span class="tool-sym" aria-hidden="true">⟋</span>
+          <span class="tool-lbl">分流</span>
+        </button>
+        <button type="button" class="tool-btn" data-tool="portal" title="成对放置传送门 (P)">
+          <span class="tool-sym" aria-hidden="true">◌</span>
+          <span class="tool-lbl">传送</span>
+        </button>
+        <button type="button" class="tool-btn" data-tool="marble" title="手动投掷弹珠 (M 或右键画布)">
+          <span class="tool-sym" aria-hidden="true">●</span>
+          <span class="tool-lbl">投珠</span>
+        </button>
+        <button type="button" class="tool-btn" data-tool="erase" title="删除元件 (X)">
+          <span class="tool-sym" aria-hidden="true">×</span>
+          <span class="tool-lbl">删除</span>
+        </button>
+      </aside>
+
+      <!-- Center Interactive Stage -->
+      <section class="stage-wrap" id="stageWrap">
+        <canvas id="stageCanvas" aria-label="晨光弹珠音画画布"></canvas>
+        <div class="stage-toast" id="stageToast" role="status" aria-live="polite"></div>
+        <div class="stage-hint" id="stageHint">拖动琴键两端实时调音 · 右键任意位置投掷弹珠 · 按 K 打开音符明信片</div>
+      </section>
+
+      <!-- Right Compact Inspector -->
+      <aside class="inspector" id="inspector" aria-label="参数面板">
+        <div class="insp-section">
+          <div class="insp-head">
+            <h2 class="insp-title">工坊参数</h2>
+            <span class="insp-sub" id="inspSceneMeta">—</span>
+          </div>
+
+          <label class="field">
+            <span class="field-label">音阶</span>
+            <select id="ctrlScale" class="select-input"></select>
+          </label>
+
+          <label class="field">
+            <span class="field-label">新琴键音色</span>
+            <select id="ctrlVoice" class="select-input">
+              <option value="marimba">木琴 (Marimba)</option>
+              <option value="bell">玻璃钟 (Bell)</option>
+              <option value="rhodes">电钢 (Rhodes)</option>
+              <option value="pluck">拨弦 (Pluck)</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <span class="field-row"><span>速度 BPM</span><output id="outBpm">102</output></span>
+            <input type="range" id="ctrlBpm" min="60" max="160" step="1" value="102">
+          </label>
+
+          <label class="field">
+            <span class="field-row"><span>重力</span><output id="outGravity">1.0×</output></span>
+            <input type="range" id="ctrlGravity" min="0" max="1.8" step="0.05" value="1.0">
+          </label>
+
+          <label class="field">
+            <span class="field-row"><span>混响与回声</span><output id="outReverb">36%</output></span>
+            <input type="range" id="ctrlReverb" min="0" max="0.9" step="0.02" value="0.36">
+          </label>
+
+          <label class="field">
+            <span class="field-row"><span>总音量</span><output id="outVolume">72%</output></span>
+            <input type="range" id="ctrlVolume" min="0" max="1" step="0.02" value="0.72">
+          </label>
+
+          <div class="toggle-row">
+            <label class="check-label">
+              <input type="checkbox" id="ctrlPad">
+              <span>晨光氛围垫音 (Pad)</span>
+            </label>
+            <label class="check-label">
+              <input type="checkbox" id="ctrlGlow" checked>
+              <span>柔和晨昏光晕</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="insp-section" id="selectionSection">
+          <div class="insp-head">
+            <h2 class="insp-title">选中元件</h2>
+            <button type="button" class="btn-link" id="btnDeleteSel" hidden>删除</button>
+          </div>
+          <div id="selectionBody" class="insp-empty">点击画布上的琴键、发射器、鼓点或引力井即可微调。</div>
+        </div>
+
+        <div class="insp-section insp-stats">
+          <div class="stat-cell">
+            <span class="stat-k">已奏音符</span>
+            <strong class="stat-v" id="statNotes">0</strong>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-k">活跃弹珠</span>
+            <strong class="stat-v" id="statMarbles">0</strong>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-k">最近音高</span>
+            <strong class="stat-v" id="statLastNote">—</strong>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Note Constellation Postcard Modal -->
+  <div class="modal-backdrop" id="postcardModal" hidden aria-hidden="true">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="postcardTitle">
+      <div class="modal-head">
+        <div>
+          <p class="eyebrow">dawn-loom · 2026-12-29</p>
+          <h2 id="postcardTitle">晨光音符明信片</h2>
+        </div>
+        <button type="button" class="btn btn-icon" id="btnClosePostcard" aria-label="关闭">关闭</button>
+      </div>
+
+      <p class="postcard-copy">
+        这是一座纯本地、零依赖的物理弹珠八音盒。画布上每一次碰撞都在浏览器中实时合成为声音，并凝结成下面这张由你刚刚奏响的音符星图。
+      </p>
+
+      <div class="constellation-box">
+        <div class="constellation-head">
+          <span>此刻音符星图（实时生成）</span>
+          <span class="mono" id="constellationMeta">等待更多音符…</span>
+        </div>
+        <svg id="constellationSvg" viewBox="0 0 440 150" role="img" aria-label="实时演奏的音符星图"></svg>
+      </div>
+
+      <p class="postcard-foot">
+        小提示：琴键越短音越高；拖出任意长度都会自动吸附到当前音阶，怎么画都好听。
+        按 <code>Space</code> 暂停、<code>M</code> 投珠、<code>K</code> 随时再打开这张明信片。
+      </p>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-accent" id="btnPostcardExport">导出当前画布明信片 (PNG)</button>
+        <button type="button" class="btn" id="btnPostcardKeep">继续玩</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="scripts/music-theory.js"></script>
+  <script src="scripts/math-physics.js"></script>
+  <script src="scripts/presets.js"></script>
+  <script src="scripts/audio-engine.js"></script>
+  <script src="scripts/renderer.js"></script>
+  <script src="scripts/app.js"></script>
+</body>
+</html>

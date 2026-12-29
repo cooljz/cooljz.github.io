@@ -1,0 +1,84 @@
+---
+title: "dawn-loom · 晨光弹珠音画工坊"
+summary: "零构建、零依赖、纯本地运行的交互式物理弹珠音乐沙盒：拖拽琴键以长度定音高，配合欧几里得发射器、交替分流闸、引力井与传送门，在浏览器里实时合成音画。"
+status: "shipped"
+featured: true
+order: 20
+pubDate: 2026-12-29
+demoUrl: "https://cooljz.github.io/dawn-loom/"
+embedDemo: true
+demoHeight: 740
+stack: ["HTML", "Canvas 2D", "Web Audio API", "JavaScript"]
+tags: ["audio", "physics", "canvas", "interactive"]
+highlights:
+  - "零依赖纯前端本地运行，内置 5 套音阶与 4 套 Web Audio 程序化合成音色，不加载外部音频采样"
+  - "琴键长度直接映射音高并自动吸附至当前音阶，支持欧几里得节奏发射、交替分流闸、引力/斥力井与配对传送门"
+  - "累计奏响 29 个音符点亮实时音符星图明信片，支持导出 PNG 存档与通过 URL #scene= 分享完整场景"
+draft: false
+---
+
+import Callout from '../../components/mdx/Callout.astro';
+import DecisionLog from '../../components/mdx/DecisionLog.astro';
+import MetricStrip from '../../components/mdx/MetricStrip.astro';
+
+<MetricStrip
+	items={[
+		{ label: '内置音阶', value: '5', unit: '套', note: '自动吸附，避免跑调' },
+		{ label: '合成音色', value: '4', unit: '种', note: '木琴 / 玻璃钟 / 电钢 / 拨弦' },
+		{ label: '预置场景', value: '4+1', note: '4 套编排 + 空白画布' },
+		{ label: '运行时依赖', value: '0', tone: 'signal', note: '纯静态本地合成' },
+	]}
+/>
+
+## 这是什么
+
+`dawn-loom` 是一个在浏览器里直接运行的物理弹珠音乐沙盒。不用懂乐理，也不需要下载采样包：在画布上拖出任意长度的线段，它就会变成一根琴键——短键高音、长键低音，长度自动量化吸附到当前选中的音阶（晨光五声、极光 Lydian、午后 Dorian、京都 Hirajoshi、温暖九和弦）。
+
+除了手绘琴键，工坊还提供几类彼此组合的物理元件：
+
+1. **欧几里得节奏发射器**：按 `pulses / steps` 均匀分配节拍，滚轮即可微调发射角度，驱动复节奏乐句。
+2. **交替分流闸**：每次弹珠撞击后自动在 A/B 两个角度间翻转，让同一股弹珠流交替走向不同声部。
+3. **引力井 / 斥力井**：采用软化反平方力模型（在中心点 `r = 0` 处保持数值稳定），平滑弯曲弹珠轨道。
+4. **打击乐缓冲器与配对传送门**：提供木鱼、底鼓、鼓边三种节奏点缀；传送门保留速度与出射方向，带冷却时间防止无限乒乓。
+
+<Callout type="verified" title="音频与分享机制">
+	所有音色（木琴、FM 玻璃钟、电钢、拨弦）、混响、节拍同步立体声乒乓延迟与可选氛围垫音均由浏览器 Web Audio API 实时程序化合成。首次点击画布或右上角「点击开启声音」即可激活音频上下文；场景状态可编码进 URL 的 <code>#scene=...</code> 哈希直接分享，无需后端存储。
+</Callout>
+
+## 关键设计取舍
+
+<DecisionLog
+	title="物理与交互实现决策"
+	items={[
+		{
+			choice: '固定 60Hz 时间步长 + 模块化 UMD 纯 JS',
+			rejected: '依赖帧率浮动的物理步进与前端打包工具链',
+			reason: '固定步长保证同一预设在不同刷新率屏幕上节奏稳定；UMD 写法让纯逻辑模块既能直接被静态 HTML 加载，也能用 Node 内置 test runner 跑完 12 项物理、乐理与预设仿真测试。',
+			verified: true,
+		},
+		{
+			choice: '程序化 Web Audio 合成而非加载音频采样文件',
+			rejected: '打包多套多音高 MP3/WAV 采样',
+			reason: '去掉外部采样后整个工坊体积极小、首屏无音频资源等待，且击打速度、声像位置与混响比例可以直接映射到合成器参数。',
+			verified: true,
+		},
+		{
+			choice: 'localStorage 键名隔离为 dawn-loom: 前缀',
+			rejected: '使用 theme 等裸键名',
+			reason: '与 cooljz.github.io 主站的 cooljz-site: 命名空间完全隔离，主题偏好与明信片解锁状态互不覆盖。',
+			verified: true,
+		},
+		{
+			choice: '累计 29 个音符解锁实时音符星图明信片',
+			rejected: '仅提供静态画布截图',
+			reason: '把最近奏响的音高序列实时映射成 SVG 星图，配合画布 PNG 明信片导出，让即兴演奏的结果可以留档带走。',
+			verified: true,
+		},
+	]}
+/>
+
+## 常用操作
+
+- **试听与调音**：点击顶部预设（如「破晓 · 06:47」「双星共振」「欧几里得雨滴」「跨年倒影」）直接播放，拖动任意琴键两端可实时改变长度与音高。
+- **快捷键**：`Space` 播放/暂停，`V / C / E / B / W / G / P / M / X` 切换左侧工具，画布任意位置右键直接投掷弹珠，`K` 随时打开音符星图明信片。
+- **全屏体验**：可直接在上方嵌入窗口中试玩，也可以点击右上角「新窗口打开」进入 [完整画布](/dawn-loom/)。
