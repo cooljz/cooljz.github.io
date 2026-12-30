@@ -8,7 +8,7 @@ Operating guide for local coding agents and remote AI assistants working on **co
 - **Theme**: Follows OS `prefers-color-scheme` by default with manual light/dark toggle.
 - **Same-origin `localStorage` invariant**: All GitHub Pages project repos under `cooljz` (e.g. `cooljz.github.io/card-helper/`) share the `https://cooljz.github.io` origin. Every `localStorage` key owned by this site MUST use the `cooljz-site:` prefix (see `STORAGE_PREFIX` in `src/consts.ts`).
 - **No root-path project collisions**: Project showcase pages live under `/projects/<slug>/` so they never collide with GitHub Pages project repos mounted at `/<repo-name>/`.
-- **Single source of truth for projects**: Do NOT copy another project's application code into this repo. Showcase it in `src/content/projects/<slug>.mdx` and link/embed its live GitHub Pages URL via `demoUrl` + `embedDemo: true`.
+- **Single source of truth for projects**: By default, do NOT copy another repository's application code into this repo — showcase it in `src/content/projects/<slug>.mdx` and link/embed its live GitHub Pages URL via `demoUrl` + `embedDemo: true`. Exception: intentionally bundled single-repo static apps owned directly by this site (currently `public/dawn-loom/`, tested via `tests/dawn-loom/`).
 
 ## 2. Repository Map
 
@@ -70,6 +70,7 @@ pubDate: 2026-12-24
 updatedDate: 2026-12-24 # optional
 repoUrl: "https://github.com/cooljz/<repo>"
 demoUrl: "https://cooljz.github.io/<repo>/" # optional
+presentation: article # article | app (app opens the live app directly without prose)
 embedDemo: true # lazy same-origin iframe on project page
 demoHeight: 680
 stack: ["HTML", "CSS", "JavaScript"]

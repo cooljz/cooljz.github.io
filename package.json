@@ -14,7 +14,8 @@
     "new:project": "node scripts/new-content.mjs projects",
     "import:repo": "node scripts/import-github-repo.mjs",
     "check:content": "node scripts/check-content.mjs",
-    "verify": "npm run check:content && npm run build"
+    "test:dawn-loom": "node --test tests/dawn-loom/*.test.mjs",
+    "verify": "npm run check:content && npm run test:dawn-loom && npm run build"
   },
   "dependencies": {
     "@astrojs/mdx": "^8.1.6",
