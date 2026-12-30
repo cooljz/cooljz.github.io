@@ -33,14 +33,27 @@ const allPosts = await getPublishedWriting();
 const relatedPosts = allPosts.filter((post) => post.data.relatedProjects.includes(project.id));
 const rawMdPath = `/projects/${project.id}.md`;
 const demoTarget = resolveDemoTarget(project.data.demoUrl);
+const isAppPresentation = project.data.presentation === 'app' && Boolean(demoTarget);
 ---
 
 <BaseLayout
 	title={project.data.title}
 	description={project.data.summary}
 	ogImage={`/og/projects/${project.id}.png`}
+	fullBleed={isAppPresentation}
 >
-	<article class="project-page">
+	{
+		isAppPresentation && demoTarget ? (
+			<section class="app-stage" aria-label={project.data.title}>
+				<iframe
+					src={demoTarget.href}
+					title={project.data.title}
+					allow="clipboard-write; autoplay"
+					class="app-frame"
+				/>
+			</section>
+		) : (
+			<article class="project-page">
 		<header class="spec-sheet">
 			<div class="breadcrumb mono">
 				<a href="/projects/">项目</a>
@@ -142,10 +155,27 @@ const demoTarget = resolveDemoTarget(project.data.demoUrl);
 				</section>
 			)
 		}
-	</article>
+			</article>
+		)
+	}
 </BaseLayout>
 
 <style>
+	.app-stage {
+		flex: 1;
+		width: 100%;
+		min-height: calc(100dvh - 57px);
+		display: flex;
+	}
+
+	.app-frame {
+		display: block;
+		width: 100%;
+		height: calc(100dvh - 57px);
+		border: 0;
+		background: var(--bg);
+	}
+
 	.spec-sheet {
 		padding-bottom: 1.5rem;
 		margin-bottom: 1.75rem;

@@ -33,6 +33,7 @@ const projects = defineCollection({
 			updatedDate: z.coerce.date().optional(),
 			repoUrl: z.string().url().optional(),
 			demoUrl: z.string().url().optional(),
+			presentation: z.enum(['article', 'app']).default('article'),
 			embedDemo: z.boolean().default(false),
 			demoHeight: z.number().default(680),
 			stack: z.array(z.string()).default([]),

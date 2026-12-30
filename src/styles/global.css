@@ -33,6 +33,14 @@ main {
 	padding: 2.25rem 1.5rem 4.5rem;
 }
 
+main.main--full {
+	max-width: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+}
+
 a {
 	color: inherit;
 	text-decoration-color: var(--border-strong);

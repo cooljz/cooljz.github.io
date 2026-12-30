@@ -8,6 +8,7 @@
   const Renderer = window.DawnRenderer;
 
   const STORAGE_THEME = 'dawn-loom:theme';
+  const STORAGE_SITE_THEME = 'cooljz-site:theme';
   const STORAGE_UNLOCKED = 'dawn-loom:postcard-unlocked';
   const FIXED_DT = 1 / 60;
   const UNLOCK_NOTE_THRESHOLD = 29;
@@ -20,7 +21,10 @@
 
   const audio = Audio.createAudioEngine({ music: Music });
 
-  let theme = readStorage(STORAGE_THEME) || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  let theme =
+    readStorage(STORAGE_THEME) ||
+    readStorage(STORAGE_SITE_THEME) ||
+    (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   document.documentElement.setAttribute('data-theme', theme);
 
   let currentPresetId = 'dawn-0647';
@@ -783,6 +787,21 @@
     modal.setAttribute('aria-hidden', 'true');
   }
 
+  function openHelp() {
+    closePostcard();
+    const modal = $('#helpModal');
+    if (!modal) return;
+    modal.hidden = false;
+    modal.setAttribute('aria-hidden', 'false');
+  }
+
+  function closeHelp() {
+    const modal = $('#helpModal');
+    if (!modal) return;
+    modal.hidden = true;
+    modal.setAttribute('aria-hidden', 'true');
+  }
+
   function shareUrl() {
     const payload = Presets.serializeScene({
       name: scene.name,
@@ -892,7 +911,26 @@
 
     $('#btnShare').addEventListener('click', shareUrl);
     $('#btnExport').addEventListener('click', exportPng);
-    $('#btnPostcard').addEventListener('click', openPostcard);
+    $('#btnHelp')?.addEventListener('click', openHelp);
+    $('#btnCloseHelp')?.addEventListener('click', closeHelp);
+    $('#btnHelpGotIt')?.addEventListener('click', () => {
+      ensureAudio();
+      closeHelp();
+    });
+    $('#helpModal')?.addEventListener('click', (e) => {
+      if (e.target === $('#helpModal')) closeHelp();
+    });
+
+    // Hide back-home link when embedded inside an iframe (e.g. /projects/dawn-loom/)
+    if (window.self !== window.top) {
+      const backBtn = $('#btnBackHome');
+      if (backBtn) backBtn.hidden = true;
+    }
+
+    $('#btnPostcard').addEventListener('click', () => {
+      closeHelp();
+      openPostcard();
+    });
     $('#btnClosePostcard').addEventListener('click', closePostcard);
     $('#btnPostcardKeep').addEventListener('click', closePostcard);
     $('#btnPostcardExport').addEventListener('click', exportPng);
@@ -975,6 +1013,7 @@
         $('#btnPlay').click();
       } else if (k === 'escape') {
         closePostcard();
+        closeHelp();
         setTool('select');
       } else if (k === 'backspace' || k === 'delete') {
         deleteSelected();
@@ -987,7 +1026,10 @@
       else if (k === 'p') setTool('portal');
       else if (k === 'm') setTool('marble');
       else if (k === 'x') setTool('erase');
-      else if (k === 'k') {
+      else if (k === '?' || k === 'h') {
+        if ($('#helpModal') && $('#helpModal').hidden) openHelp();
+        else closeHelp();
+      } else if (k === 'k') {
         if ($('#postcardModal').hidden) openPostcard();
         else closePostcard();
       }

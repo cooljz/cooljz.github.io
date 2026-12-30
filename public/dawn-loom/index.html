@@ -12,6 +12,7 @@
     <!-- Top Studio Bar -->
     <header class="topbar">
       <div class="topbar-left">
+        <a href="/" class="back-home" id="btnBackHome" title="返回 cooljz.github.io">← cooljz</a>
         <span class="brand" aria-label="dawn-loom">
           <span class="brand-dot" aria-hidden="true"></span>
           <strong>dawn-loom</strong>
@@ -39,6 +40,7 @@
 
         <button type="button" class="btn btn-icon" id="btnShare" title="复制分享链接">分享</button>
         <button type="button" class="btn btn-icon" id="btnExport" title="导出 PNG 明信片">明信片</button>
+        <button type="button" class="btn btn-icon" id="btnHelp" title="玩法说明与快捷键 (? / H)">帮助</button>
         <button type="button" class="btn btn-icon" id="btnTheme" title="切换暖纸 / 深夜主题">深夜</button>
       </div>
     </header>
@@ -89,7 +91,7 @@
       <section class="stage-wrap" id="stageWrap">
         <canvas id="stageCanvas" aria-label="晨光弹珠音画画布"></canvas>
         <div class="stage-toast" id="stageToast" role="status" aria-live="polite"></div>
-        <div class="stage-hint" id="stageHint">拖动琴键两端实时调音 · 右键任意位置投掷弹珠 · 按 K 打开音符明信片</div>
+        <div class="stage-hint" id="stageHint">拖动琴键两端实时调音 · 右键投掷弹珠 · 按 ? 查看帮助 · 按 K 打开明信片</div>
       </section>
 
       <!-- Right Compact Inspector -->
@@ -171,6 +173,74 @@
         </div>
       </aside>
     </main>
+  </div>
+
+  <!-- In-App Help Modal -->
+  <div class="modal-backdrop" id="helpModal" hidden aria-hidden="true">
+    <div class="modal-card modal-card--wide" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+      <div class="modal-head">
+        <div>
+          <p class="eyebrow">DAWN-LOOM · WORKBENCH GUIDE</p>
+          <h2 id="helpTitle">晨光弹珠音画工坊 · 帮助</h2>
+        </div>
+        <button type="button" class="btn btn-icon" id="btnCloseHelp" aria-label="关闭帮助">关闭</button>
+      </div>
+
+      <p class="postcard-copy">
+        零依赖、纯本地运行的物理弹珠音乐沙盒。在画布上拖出任意长度的线段即成琴键——<strong>短键高音、长键低音</strong>，自动量化吸附到当前音阶（5 套内置音阶）；所有音色（木琴 / FM 玻璃钟 / 电钢 / 拨弦）、混响、节拍同步立体声延迟与氛围垫音均由浏览器 Web Audio API 实时程序化合成，无外部音频采样。
+      </p>
+
+      <div class="help-section">
+        <div class="help-section-title">物理元件</div>
+        <div class="help-grid">
+          <div class="help-item">
+            <span class="help-sym" aria-hidden="true">╱</span>
+            <div><strong>琴键 (C)</strong><p>拖拽绘制，拖动两端可实时改变长度与音高，选中后可切换音色。</p></div>
+          </div>
+          <div class="help-item">
+            <span class="help-sym" aria-hidden="true">◉</span>
+            <div><strong>欧几里得发射器 (E)</strong><p>按 pulses / steps 均匀分配节拍；悬停或选中后滚轮微调发射角度。</p></div>
+          </div>
+          <div class="help-item">
+            <span class="help-sym" aria-hidden="true">⟋</span>
+            <div><strong>交替分流闸 (G)</strong><p>每次撞击在 A / B 两个偏转角间切换，将弹珠流分成复节奏乐句。</p></div>
+          </div>
+          <div class="help-item">
+            <span class="help-sym" aria-hidden="true">⊕</span>
+            <div><strong>引力 / 斥力井 (W)</strong><p>采用软化反平方力模型，平滑弯曲弹珠轨道而不发散。</p></div>
+          </div>
+          <div class="help-item">
+            <span class="help-sym" aria-hidden="true">◎</span>
+            <div><strong>打击乐缓冲器 (B)</strong><p>弹开并微幅加速弹珠，可选木鱼、底鼓、鼓边三种点缀音色。</p></div>
+          </div>
+          <div class="help-item">
+            <span class="help-sym" aria-hidden="true">◌</span>
+            <div><strong>配对传送门 (P)</strong><p>连续点击两次成对放置，保留入射速度与方向并带冷却防乒乓。</p></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="help-section">
+        <div class="help-section-title">快捷键与分享</div>
+        <div class="help-keys">
+          <span><code>Space</code> 播放 / 暂停</span>
+          <span><code>右键画布</code> 立即投掷弹珠</span>
+          <span><code>滚轮</code> 旋转发射器 / 闸角度</span>
+          <span><code>V C E B W G P M X</code> 切换工具</span>
+          <span><code>Ctrl+Z / Y</code> 撤销 / 重做</span>
+          <span><code>Delete</code> 删除选中元件</span>
+          <span><code>K</code> 音符星图明信片</span>
+          <span><code>? / H</code> 打开或关闭帮助</span>
+        </div>
+        <p class="postcard-foot">
+          点击顶部「分享」可将当前完整场景编码进 URL <code>#scene=...</code> 直接发送给他人；累计奏响 29 个音符后右上角 <code>2026·12·29</code> 徽章点亮，支持导出 PNG 存档明信片。
+        </p>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-accent" id="btnHelpGotIt">开始演奏</button>
+      </div>
+    </div>
   </div>
 
   <!-- Note Constellation Postcard Modal -->

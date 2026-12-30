@@ -1,5 +1,6 @@
 ---
 import FormattedDate from '../components/FormattedDate.astro';
+import ProjectCover from '../components/ProjectCover.astro';
 import {
 	EPISTEMIC_LABELS,
 	KIND_LABELS,
@@ -52,57 +53,56 @@ const headerGeo = renderHeaderGeometrySvg('cooljz-workbench-home');
 					{featuredProjects.map((project) => {
 						const st = PROJECT_STATUS_LABELS[project.data.status] ?? { label: project.data.status, tone: 'muted' };
 						const demoTarget = resolveDemoTarget(project.data.demoUrl);
-						return (
-							<article class:list={['proj-panel', { 'proj-panel--featured': project.data.featured }]}>
-								<div class="proj-top">
-									<div class="proj-status mono">
+						const isApp = project.data.presentation === 'app' && Boolean(demoTarget);
+						const primaryHref = isApp && demoTarget ? demoTarget.href : `/projects/${project.id}/`;
+
+						return isApp ? (
+							<a href={primaryHref} class="proj-card proj-card--app">
+								<div class="proj-media">
+									<ProjectCover slug={project.id} title={project.data.title} />
+									<span class="proj-pill proj-pill--status mono">
 										<span class:list={['led', st.tone === 'signal' ? 'led--signal' : st.tone === 'accent' ? 'led--accent' : '']} />
 										<span>{st.label}</span>
-									</div>
-									<div class="proj-stack mono">
-										{project.data.stack.slice(0, 4).map((tech) => (
-											<span>{tech}</span>
-										))}
-									</div>
+									</span>
+									<span class="proj-pill proj-pill--play mono">▶ 即点即玩</span>
 								</div>
-
-								<h3 class="proj-title">
-									<a href={`/projects/${project.id}/`}>{project.data.title}</a>
-								</h3>
-								<p class="proj-summary">{project.data.summary}</p>
-
-								{project.data.highlights.length > 0 && (
-									<ul class="proj-highlights">
-										{project.data.highlights.slice(0, 3).map((item) => (
-											<li>{item}</li>
-										))}
-									</ul>
-								)}
-
-								<div class="proj-actions">
-									<a href={`/projects/${project.id}/`} class="btn btn--primary">
-										查看实现
-									</a>
-									{demoTarget && (
-										<a
-											href={demoTarget.href}
-											target="_blank"
-											rel="noopener noreferrer"
-											class="btn"
-										>
-											打开试试 ↗
-										</a>
-									)}
-									{project.data.repoUrl && (
-										<a
-											href={project.data.repoUrl}
-											target="_blank"
-											rel="noopener noreferrer"
-											class="btn btn--ghost mono"
-										>
-											源码
-										</a>
-									)}
+								<div class="proj-body">
+									<div class="proj-head-row">
+										<h3 class="proj-title">{project.data.title}</h3>
+										<span class="proj-go mono" aria-hidden="true">→</span>
+									</div>
+									<p class="proj-summary">{project.data.summary}</p>
+								</div>
+							</a>
+						) : (
+							<article class="proj-card">
+								<a href={primaryHref} class="proj-media-link" aria-label={project.data.title}>
+									<div class="proj-media">
+										<ProjectCover slug={project.id} title={project.data.title} />
+										<span class="proj-pill proj-pill--status mono">
+											<span class:list={['led', st.tone === 'signal' ? 'led--signal' : st.tone === 'accent' ? 'led--accent' : '']} />
+											<span>{st.label}</span>
+										</span>
+									</div>
+								</a>
+								<div class="proj-body">
+									<h3 class="proj-title">
+										<a href={primaryHref}>{project.data.title}</a>
+									</h3>
+									<p class="proj-summary">{project.data.summary}</p>
+									<div class="proj-foot mono">
+										<a href={primaryHref} class="proj-link proj-link--primary">查看详情 →</a>
+										{demoTarget && (
+											<a href={demoTarget.href} target="_blank" rel="noopener noreferrer" class="proj-link">
+												在线版 ↗
+											</a>
+										)}
+										{project.data.repoUrl && (
+											<a href={project.data.repoUrl} target="_blank" rel="noopener noreferrer" class="proj-link">
+												源码
+											</a>
+										)}
+									</div>
 								</div>
 							</article>
 						);
@@ -253,93 +253,142 @@ const headerGeo = renderHeaderGeometrySvg('cooljz-workbench-home');
 		margin-bottom: 0;
 	}
 
-	/* Project panels */
+	/* Project cards */
 	.project-grid {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-		gap: 1rem;
+		gap: 1.15rem;
 	}
 
-	.proj-panel {
+	.proj-card {
 		display: flex;
 		flex-direction: column;
-		padding: 1.15rem 1.25rem;
 		border: 1px solid var(--border);
 		border-radius: var(--radius-md);
 		background: var(--bg-elevated);
-		transition: border-color var(--dur-fast) var(--ease-crisp);
+		overflow: hidden;
+		text-decoration: none;
+		color: inherit;
+		transition: border-color var(--dur-fast) var(--ease-crisp),
+			transform var(--dur-fast) var(--ease-crisp);
 	}
 
-	.proj-panel:hover {
+	.proj-card:hover {
 		border-color: var(--border-strong);
+		color: inherit;
 	}
 
-	.proj-panel--featured {
-		border-color: var(--border-strong);
+	.proj-card--app:hover {
+		border-color: color-mix(in srgb, var(--accent) 55%, var(--border-strong));
+		transform: translateY(-1px);
 	}
 
-	.proj-top {
-		display: flex;
+	.proj-media-link {
+		display: block;
+		text-decoration: none;
+	}
+
+	.proj-media {
+		position: relative;
+	}
+
+	.proj-pill {
+		position: absolute;
+		top: 0.65rem;
+		display: inline-flex;
 		align-items: center;
-		justify-content: space-between;
-		gap: 0.75rem;
-		margin-bottom: 0.7rem;
-		font-size: 0.74rem;
+		gap: 0.36rem;
+		padding: 0.16rem 0.5rem;
+		border: 1px solid var(--border);
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--bg-elevated) 86%, transparent);
+		backdrop-filter: blur(6px);
+		font-size: 0.7rem;
 		color: var(--ink-muted);
 	}
 
-	.proj-status {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.4rem;
+	.proj-pill--status {
+		left: 0.65rem;
 	}
 
-	.proj-stack {
-		display: inline-flex;
-		flex-wrap: wrap;
-		gap: 0.45rem;
-		color: var(--ink-faint);
+	.proj-pill--play {
+		right: 0.65rem;
+		border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+		color: var(--accent);
+	}
+
+	.proj-body {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		padding: 0.95rem 1.1rem 1.05rem;
+	}
+
+	.proj-head-row {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 0.6rem;
 	}
 
 	.proj-title {
 		margin: 0;
-		font-size: 1.16rem;
+		font-size: 1.08rem;
 		line-height: 1.35;
+		color: var(--ink);
 	}
 
 	.proj-title a {
 		text-decoration: none;
 	}
 
+	.proj-card--app:hover .proj-title,
 	.proj-title a:hover {
 		color: var(--accent);
 	}
 
-	.proj-summary {
-		margin: 0.45rem 0 0;
+	.proj-go {
 		font-size: 0.92rem;
+		color: var(--ink-faint);
+		transition: transform var(--dur-fast) var(--ease-crisp), color var(--dur-fast) var(--ease-crisp);
+	}
+
+	.proj-card--app:hover .proj-go {
+		color: var(--accent);
+		transform: translateX(3px);
+	}
+
+	.proj-summary {
+		margin: 0.35rem 0 0;
+		font-size: 0.87rem;
+		line-height: 1.5;
 		color: var(--ink-muted);
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
 	}
 
-	.proj-highlights {
-		margin: 0.85rem 0 0;
-		padding: 0.75rem 0 0 1.1rem;
-		border-top: 1px dashed var(--border);
-		font-size: 0.85rem;
-		color: var(--ink-muted);
-	}
-
-	.proj-highlights li + li {
-		margin-top: 0.28rem;
-	}
-
-	.proj-actions {
+	.proj-foot {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.5rem;
+		gap: 0.9rem;
 		margin-top: auto;
-		padding-top: 1.05rem;
+		padding-top: 0.8rem;
+		font-size: 0.78rem;
+	}
+
+	.proj-link {
+		color: var(--ink-faint);
+		text-decoration: none;
+	}
+
+	.proj-link--primary {
+		color: var(--ink);
+	}
+
+	.proj-link:hover {
+		color: var(--accent);
 	}
 
 	/* Writing ledger */

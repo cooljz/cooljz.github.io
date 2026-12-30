@@ -9,9 +9,10 @@ interface Props {
 	description: string;
 	ogImage?: string;
 	canonicalPath?: string;
+	fullBleed?: boolean;
 }
 
-const { title, description, ogImage, canonicalPath } = Astro.props;
+const { title, description, ogImage, canonicalPath, fullBleed = false } = Astro.props;
 ---
 
 <!doctype html>
@@ -26,10 +27,10 @@ const { title, description, ogImage, canonicalPath } = Astro.props;
 	</head>
 	<body>
 		<Header />
-		<main>
+		<main class:list={[{ 'main--full': fullBleed }]}>
 			<slot />
 		</main>
-		<Footer />
+		{!fullBleed && <Footer />}
 		<CommandPalette />
 
 		<script>
