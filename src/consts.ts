@@ -18,7 +18,7 @@ export const KIND_LABELS: Record<string, string> = {
 export const EPISTEMIC_LABELS: Record<string, { label: string; hint: string }> = {
 	verified: { label: '已实测', hint: '核心结论经过实际运行、抓包或对照验证' },
 	working: { label: '打磨中', hint: '阶段性记录，随后续验证和改动继续修订' },
-	opinion: { label: '个人判断', hint: '基于经验的取舍与看法，不代表唯一解' },
+	opinion: { label: '观点', hint: '基于经验的取舍与看法，不代表唯一解' },
 	unverified: { label: '待验证', hint: '初步假设或思路草图，尚未完成实证' },
 };
 

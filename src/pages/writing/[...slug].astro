@@ -35,7 +35,13 @@ const allProjects = await getPublishedProjects();
 const linkedProjects = allProjects.filter((p) => post.data.relatedProjects.includes(p.id));
 const mins = estimateReadingMinutes(post.body);
 const ep = EPISTEMIC_LABELS[post.data.epistemic];
-const toc = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
+const rawToc = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
+const toc = rawToc.map((h, idx) => ({
+	...h,
+	label:
+		post.data.tocLabels[idx]?.trim() ||
+		h.text.replace(/^[一二三四五六七八九十百]+[、.．]\s*/, '').replace(/^\d+[.、．)]\s*/, ''),
+}));
 const geoSvg = renderHeaderGeometrySvg(post.data.coverSeed ?? post.id);
 const rawMdPath = `/writing/${post.id}.md`;
 ---
@@ -118,7 +124,7 @@ const rawMdPath = `/writing/${post.id}.md`;
 					<ol class="toc-list">
 						{toc.map((h) => (
 							<li class:list={[h.depth === 3 && 'toc-sub']}>
-								<a href={`#${h.slug}`}>{h.text}</a>
+								<a href={`#${h.slug}`}>{h.label}</a>
 							</li>
 						))}
 					</ol>

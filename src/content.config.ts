@@ -14,6 +14,7 @@ const writing = defineCollection({
 			epistemic: z.enum(['verified', 'working', 'opinion', 'unverified']).default('working'),
 			tags: z.array(z.string()).default([]),
 			relatedProjects: z.array(z.string()).default([]),
+			tocLabels: z.array(z.string()).default([]),
 			draft: z.boolean().default(false),
 			coverSeed: z.string().optional(),
 			heroImage: z.optional(image()),
