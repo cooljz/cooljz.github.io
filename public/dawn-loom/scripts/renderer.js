@@ -519,20 +519,22 @@
     ctx.stroke();
     ctx.rotate(-angle);
 
-    // Outer euclidean rhythm ring
+    // Outer euclidean rhythm ring (only shown for multi-step patterns; 1-step / ratchet emitters already show spokes)
     const steps = Math.max(1, el.steps || 8);
     const pulses = Math.max(0, el.pulses || 4);
-    const pat = DawnMusic ? DawnMusic.euclideanPattern(pulses, steps) : [true];
-    const ringR = 23 + pulse * 2.5;
-    for (let i = 0; i < pat.length; i += 1) {
-      const a = (i / pat.length) * Math.PI * 2 - Math.PI / 2;
-      const dx = Math.cos(a) * ringR;
-      const dy = Math.sin(a) * ringR;
-      const isCurrent = i === ((el.stepIdx || 0) - 1 + pat.length) % pat.length;
-      ctx.fillStyle = pat[i] ? (isCurrent ? pal.ink : col) : pal.border;
-      ctx.beginPath();
-      ctx.arc(dx, dy, pat[i] ? (isCurrent ? 3.2 : 2.3) : 1.4, 0, Math.PI * 2);
-      ctx.fill();
+    if (steps > 1) {
+      const pat = DawnMusic ? DawnMusic.euclideanPattern(pulses, steps) : [true];
+      const ringR = 23 + pulse * 2.5;
+      for (let i = 0; i < pat.length; i += 1) {
+        const a = (i / pat.length) * Math.PI * 2 - Math.PI / 2;
+        const dx = Math.cos(a) * ringR;
+        const dy = Math.sin(a) * ringR;
+        const isCurrent = i === ((el.stepIdx || 0) - 1 + pat.length) % pat.length;
+        ctx.fillStyle = pat[i] ? (isCurrent ? pal.ink : col) : pal.border;
+        ctx.beginPath();
+        ctx.arc(dx, dy, pat[i] ? (isCurrent ? 3.2 : 2.3) : 1.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     // Center hub
