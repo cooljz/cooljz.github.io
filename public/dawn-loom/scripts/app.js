@@ -27,7 +27,7 @@
     (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   document.documentElement.setAttribute('data-theme', theme);
 
-  let currentPresetId = 'dawn-0647';
+  let currentPresetId = 'dawn-nocturne';
   let scene = Presets.getPreset(currentPresetId);
   let world = {
     elements: JSON.parse(JSON.stringify(scene.elements)),
@@ -1110,10 +1110,10 @@
       loadPreset(decoded, 'shared');
       showToast('已从链接加载分享场景');
     } else {
-      loadPreset(Presets.getPreset('dawn-0647'), 'dawn-0647');
+      loadPreset(Presets.getPreset('dawn-nocturne'), 'dawn-nocturne');
     }
   } else {
-    loadPreset(Presets.getPreset('dawn-0647'), 'dawn-0647');
+    loadPreset(Presets.getPreset('dawn-nocturne'), 'dawn-nocturne');
   }
 
   updateAudioButton();
