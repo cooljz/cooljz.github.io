@@ -78,3 +78,27 @@ test('serializeScene / deserializeScene preserves ratchet angles, speeds, accum,
 	const decCh = decoded.elements.find((e) => e.type === 'chime');
 	assert.equal(decCh.fixedMidi, origCh.fixedMidi);
 });
+
+test('compiled showpiece presets have zero cross-track stray collisions', () => {
+	for (const id of ['canon-d-major', 'amber-waltz', 'kyoto-rain']) {
+		const scene = DawnPresets.getPreset(id);
+		const state = { elements: scene.elements, marbles: [], time: 0, nextMarbleId: 1 };
+		const owner = new Map();
+		for (let tick = 0; tick < 1800; tick += 1) {
+			const res = DawnPhysics.stepWorld(state, 1 / 60, {
+				bpm: scene.bpm,
+				gravity: scene.gravity,
+				noDrag: Boolean(scene.noDrag),
+				scaleId: scene.scaleId,
+			});
+			for (const ev of res.events) {
+				if (ev.kind === 'spawn') owner.set(ev.marbleId, ev.elementId.replace(/^em-/, ''));
+				if (ev.kind === 'chime' || ev.kind === 'bumper') {
+					const mTrack = owner.get(ev.marbleId);
+					const elTrack = ev.elementId.split('-')[0];
+					assert.equal(mTrack, elTrack, `${id}: marble from ${mTrack} strayed into ${ev.elementId} at t=${state.time.toFixed(2)}s`);
+				}
+			}
+		}
+	}
+});

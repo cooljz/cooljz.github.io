@@ -466,13 +466,22 @@ export function compileScore(score) {
                 const w = { elements: JSON.parse(JSON.stringify(verifyEls)), marbles: [], time: 0, nextMarbleId: 1 };
                 Physics.createMarble(w, { x: sx, y: sy, vx: Math.cos(spokeAng) * spd, vy: Math.sin(spokeAng) * spd, color: em.color });
                 const hits = [];
-                const maxSim = leadSec + (notes[notes.length - 1].beat + 2.0) * beatSec + 2.0;
+                const actualRays = [];
+                let prevX = sx;
+                let prevY = sy;
+                const maxSim = leadSec + (notes[notes.length - 1].beat + 2.0) * beatSec + 2.5;
                 for (let tick = 0; tick < Math.round(maxSim * 60); tick += 1) {
                   const res = Physics.stepWorld(w, 1 / 60, { bpm, gravity: 0, noDrag: true, scaleId: score.scaleId || 'lydian', music: Music, disableEmitters: true });
                   for (const ev of res.events) {
                     if (ev.kind === 'chime' || ev.kind === 'bumper') hits.push({ ...ev, t: w.time });
                   }
                   if (w.marbles.length === 0) break;
+                  const m = w.marbles[0];
+                  if (tick % 4 === 3 || res.events.length > 0) {
+                    actualRays.push({ x1: prevX, y1: prevY, x2: m.x, y2: m.y });
+                    prevX = m.x;
+                    prevY = m.y;
+                  }
                 }
                 if (w.marbles.length !== 0) continue; // Must cleanly exit canvas!
                 if (hits.length !== notes.length) continue;
@@ -490,7 +499,7 @@ export function compileScore(score) {
                   }
                 }
                 if (ok) {
-                  return { els: nextEls, rays: nextRays, spokeAng, spd, hits };
+                  return { els: nextEls, rays: actualRays, spokeAng, spd, hits };
                 }
                 continue;
               }
@@ -547,6 +556,8 @@ export function compileScore(score) {
   const simSec = Math.min(60, totalBars * barSec + leadSec + 2.0);
   const verifyWorld = { elements: JSON.parse(JSON.stringify(reloaded.elements)), marbles: [], time: 0, nextMarbleId: 1 };
   const allHits = [];
+  const marbleOwner = new Map();
+  const strayHits = [];
   for (let i = 0; i < Math.round(simSec * 60); i += 1) {
     const res = Physics.stepWorld(verifyWorld, 1 / 60, {
       bpm: reloaded.bpm,
@@ -556,10 +567,22 @@ export function compileScore(score) {
       music: Music,
     });
     for (const ev of res.events) {
+      if (ev.kind === 'spawn') {
+        marbleOwner.set(ev.marbleId, ev.elementId.replace(/^em-/, ''));
+      }
       if (ev.kind === 'chime' || ev.kind === 'bumper') {
         allHits.push({ ...ev, t: verifyWorld.time });
+        const mTrack = marbleOwner.get(ev.marbleId);
+        const elTrack = ev.elementId.split('-')[0];
+        if (mTrack && mTrack !== elTrack) {
+          strayHits.push(`${mTrack}->${ev.elementId}@${verifyWorld.time.toFixed(2)}s`);
+        }
       }
     }
+  }
+
+  if (strayHits.length > 0) {
+    throw new Error(`Verification failed: ${strayHits.length} cross-track stray hits: ${strayHits.slice(0, 5).join(', ')}`);
   }
 
   const expectedInteractive = placedElements.map((e) => e.id);
