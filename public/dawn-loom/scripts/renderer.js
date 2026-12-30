@@ -424,8 +424,8 @@
       ctx.stroke();
     }
 
-    // Pitch badge on hover/select/hit
-    if ((selected || hovered || energy > 0.35) && DawnMusic && DawnPhysics) {
+    // Pitch badge on hover/select only (keep playback visually clean)
+    if ((selected || hovered) && DawnMusic && DawnPhysics) {
       const midi = DawnPhysics.computeChimeMidi(el, scaleId, DawnMusic);
       const name = DawnMusic.midiToName(midi);
       const vLabel = (VOICE_META[el.voice] || VOICE_META.marimba).label;
