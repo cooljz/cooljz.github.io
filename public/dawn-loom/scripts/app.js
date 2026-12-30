@@ -41,6 +41,9 @@
   let volume = 0.72;
   let padEnabled = false;
   let dawnGlow = true;
+  let showTrajectory = false;
+  let cachedTrajectories = [];
+  let trajDirty = true;
   let tool = 'select';
   let selectedId = null;
   let hoverId = null;
@@ -165,6 +168,8 @@
     $('#ctrlReverb').value = String(scene.reverb);
     $('#outReverb').textContent = `${Math.round(scene.reverb * 100)}%`;
     $('#inspSceneMeta').textContent = scene.subtitle || '';
+    if ($('#ctrlNoDrag')) $('#ctrlNoDrag').checked = Boolean(scene.noDrag);
+    trajDirty = true;
 
     audio.setBpm(scene.bpm);
     audio.setReverb(scene.reverb);
@@ -310,10 +315,30 @@
 
     if (el.type === 'chime') {
       const midi = Physics.computeChimeMidi(el, scene.scaleId, Music);
+      const isLocked = typeof el.fixedMidi === 'number' && Number.isFinite(el.fixedMidi);
       const info = document.createElement('div');
       info.className = 'field-row';
-      info.innerHTML = `<span>琴键音高</span><output>${Music.midiToName(midi)} (${Math.round(Physics.segmentLength(el))}px)</output>`;
+      info.innerHTML = `<span>琴键音高</span><output>${Music.midiToName(midi)}${isLocked ? ' · 锁音' : ''} (${Math.round(Physics.segmentLength(el))}px)</output>`;
       wrap.appendChild(info);
+
+      const lockLab = document.createElement('label');
+      lockLab.className = 'check-label';
+      const lockChk = document.createElement('input');
+      lockChk.type = 'checkbox';
+      lockChk.checked = isLocked;
+      const lockSpan = document.createElement('span');
+      lockSpan.textContent = '锁定音高（独立于长度，支持半音）';
+      lockLab.append(lockChk, lockSpan);
+      lockChk.addEventListener('change', () => {
+        pushHistory();
+        if (lockChk.checked) {
+          el.fixedMidi = Physics.computeChimeMidi(el, scene.scaleId, Music);
+        } else {
+          delete el.fixedMidi;
+        }
+        renderSelectionInspector();
+      });
+      wrap.appendChild(lockLab);
 
       wrap.appendChild(makeSelectField('音色', [
         ['marimba', '木琴 (Marimba)'],
@@ -325,21 +350,74 @@
         el.voice = v;
       }));
 
-      wrap.appendChild(makeRangeField('音阶微调', -4, 4, 1, el.pitchOffset || 0, (v) => `${v > 0 ? '+' : ''}${v}`, (v) => {
-        el.pitchOffset = Number(v);
-        const m = Physics.computeChimeMidi(el, scene.scaleId, Music);
-        info.querySelector('output').textContent = `${Music.midiToName(m)} (${Math.round(Physics.segmentLength(el))}px)`;
-      }));
+      if (isLocked) {
+        wrap.appendChild(makeRangeField('锁定音高 (半音)', 36, 96, 1, el.fixedMidi, (v) => Music.midiToName(Number(v)), (v) => {
+          el.fixedMidi = Number(v);
+          info.querySelector('output').textContent = `${Music.midiToName(el.fixedMidi)} · 锁音 (${Math.round(Physics.segmentLength(el))}px)`;
+        }));
+      } else {
+        wrap.appendChild(makeRangeField('音阶微调', -4, 4, 1, el.pitchOffset || 0, (v) => `${v > 0 ? '+' : ''}${v}`, (v) => {
+          el.pitchOffset = Number(v);
+          const m = Physics.computeChimeMidi(el, scene.scaleId, Music);
+          info.querySelector('output').textContent = `${Music.midiToName(m)} (${Math.round(Physics.segmentLength(el))}px)`;
+        }));
+      }
 
-      wrap.appendChild(makeRangeField('弹性系数', 0.4, 1.12, 0.02, el.restitution || 0.88, (v) => `${Number(v).toFixed(2)}`, (v) => {
+      wrap.appendChild(makeRangeField('弹性系数', 0.25, 1.15, 0.02, el.restitution || 0.88, (v) => `${Number(v).toFixed(2)}`, (v) => {
         el.restitution = Number(v);
+        trajDirty = true;
       }));
     } else if (el.type === 'emitter') {
+      const hasRatchet = Array.isArray(el.angles) && el.angles.length > 1;
+      const ratchetWrap = document.createElement('div');
+      ratchetWrap.className = 'field';
+      const rLab = document.createElement('span');
+      rLab.className = 'field-label';
+      rLab.textContent = hasRatchet ? `棘轮扇形轮询（${el.angles.length} 通道）` : '发射模式（单向 / 棘轮多通道）';
+      const seg = document.createElement('div');
+      seg.className = 'seg-mini';
+      for (const count of [1, 2, 4, 8]) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = count === 1 ? '单向' : `${count}道`;
+        const active = (count === 1 && !hasRatchet) || (hasRatchet && el.angles.length === count);
+        if (active) b.className = 'is-active';
+        b.addEventListener('click', () => {
+          pushHistory();
+          if (count === 1) {
+            delete el.angles;
+            delete el.speeds;
+            delete el.angleIdx;
+          } else {
+            const center = Number.isFinite(el.angle) ? el.angle : Math.PI / 2;
+            const span = count === 2 ? 0.36 : count === 4 ? 0.72 : 1.05;
+            el.angles = Array.from({ length: count }, (_, idx) =>
+              Math.round((center - span / 2 + (span * idx) / (count - 1)) * 1000) / 1000
+            );
+            el.angleIdx = 0;
+            el.angle = el.angles[0];
+          }
+          trajDirty = true;
+          renderSelectionInspector();
+        });
+        seg.appendChild(b);
+      }
+      ratchetWrap.append(rLab, seg);
+      wrap.appendChild(ratchetWrap);
+
       wrap.appendChild(makeRangeField('发射角度', -180, 180, 2, Math.round((el.angle * 180) / Math.PI), (v) => `${v}°`, (v) => {
-        el.angle = (Number(v) * Math.PI) / 180;
+        const nextAngle = (Number(v) * Math.PI) / 180;
+        if (Array.isArray(el.angles) && el.angles.length > 1) {
+          const delta = nextAngle - el.angle;
+          el.angles = el.angles.map((a) => a + delta);
+        }
+        el.angle = nextAngle;
+        trajDirty = true;
       }));
       wrap.appendChild(makeRangeField('初速度', 30, 420, 5, Math.round(el.speed || 120), (v) => `${v}`, (v) => {
         el.speed = Number(v);
+        delete el.speeds;
+        trajDirty = true;
       }));
       wrap.appendChild(makeRangeField('节奏脉冲 (Pulses)', 1, 8, 1, el.pulses || 4, (v) => `${v}/${el.steps || 8}`, (v) => {
         el.pulses = Number(v);
@@ -348,7 +426,7 @@
         el.steps = Number(v);
         if (el.pulses > el.steps) el.pulses = el.steps;
       }));
-      wrap.appendChild(makeRangeField('节拍分频', 1, 6, 1, el.rateDiv || 2, (v) => `×${v}`, (v) => {
+      wrap.appendChild(makeRangeField('节拍分频', 1, 8, 1, el.rateDiv || 2, (v) => `×${v}`, (v) => {
         el.rateDiv = Number(v);
       }));
     } else if (el.type === 'bumper') {
@@ -807,6 +885,7 @@
       name: scene.name,
       bpm: scene.bpm,
       gravity: scene.gravity,
+      noDrag: Boolean(scene.noDrag),
       scaleId: scene.scaleId,
       reverb: scene.reverb,
       defaultVoice: scene.defaultVoice,
@@ -960,6 +1039,7 @@
     $('#ctrlGravity').addEventListener('input', (e) => {
       scene.gravity = Number(e.target.value);
       $('#outGravity').textContent = `${scene.gravity.toFixed(2).replace(/\.00$/, '.0')}×`;
+      trajDirty = true;
     });
 
     $('#ctrlReverb').addEventListener('input', (e) => {
@@ -982,6 +1062,16 @@
 
     $('#ctrlGlow').addEventListener('change', (e) => {
       dawnGlow = e.target.checked;
+    });
+
+    $('#ctrlTrajectory')?.addEventListener('change', (e) => {
+      showTrajectory = e.target.checked;
+      trajDirty = true;
+    });
+
+    $('#ctrlNoDrag')?.addEventListener('change', (e) => {
+      scene.noDrag = e.target.checked;
+      trajDirty = true;
     });
 
     canvas.addEventListener('pointerdown', onPointerDown);
@@ -1051,12 +1141,46 @@
         const res = Physics.stepWorld(world, FIXED_DT, {
           bpm: scene.bpm,
           gravity: scene.gravity,
+          noDrag: Boolean(scene.noDrag),
           scaleId: scene.scaleId,
           music: Music,
         });
         handleEvents(res.events);
         accumulator -= FIXED_DT;
       }
+    }
+
+    // Recompute predicted trajectories on demand (when toggle enabled or actively dragging/drawing)
+    const wantTraj = showTrajectory || Boolean(dragState) || Boolean(draftChime);
+    if (wantTraj && (trajDirty || dragState || draftChime || statTick % 12 === 0)) {
+      const simEls = draftChime && Math.hypot(draftChime.x2 - draftChime.x1, draftChime.y2 - draftChime.y1) >= 24
+        ? world.elements.concat([{
+            id: '__draft__',
+            type: 'chime',
+            x1: draftChime.x1,
+            y1: draftChime.y1,
+            x2: draftChime.x2,
+            y2: draftChime.y2,
+            voice: scene.defaultVoice || 'marimba',
+            restitution: 0.88,
+            pitchOffset: 0,
+          }])
+        : world.elements;
+      const selEl = world.elements.find((x) => x.id === selectedId);
+      cachedTrajectories = Physics.predictTrajectories(simEls, {
+        bpm: scene.bpm,
+        gravity: scene.gravity,
+        noDrag: Boolean(scene.noDrag),
+        scaleId: scene.scaleId,
+        music: Music,
+      }, {
+        emitterId: selEl && selEl.type === 'emitter' ? selEl.id : undefined,
+        durationSec: 2.2,
+        maxSpokes: 4,
+      });
+      trajDirty = false;
+    } else if (!wantTraj) {
+      cachedTrajectories = [];
     }
 
     // Update FX
@@ -1080,6 +1204,7 @@
       hoverId,
       draftChime,
       defaultVoice: scene.defaultVoice,
+      trajectories: cachedTrajectories,
       ripples,
       sparks,
       dawnGlow,

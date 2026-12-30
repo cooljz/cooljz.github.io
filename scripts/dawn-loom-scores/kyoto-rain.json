@@ -1,0 +1,63 @@
+{
+  "id": "kyoto-rain",
+  "name": "京都夜雨",
+  "subtitle": "A 平调子 × 古筝拨弦与玻璃钟 × 木鱼雨滴三声部",
+  "bpm": 82,
+  "beatsPerBar": 4,
+  "scaleId": "hirajoshi",
+  "reverb": 0.56,
+  "defaultVoice": "pluck",
+  "leadSec": 0.42,
+  "speed": 175,
+  "tracks": [
+    {
+      "id": "lh",
+      "color": "signal",
+      "emitter": { "x": 225, "y": 360 },
+      "fanCenter": -1.5708,
+      "fanSpan": 6.2832,
+      "chimeLen": 28,
+      "zone": { "minX": 24, "maxX": 430, "minY": 24, "maxY": 696 },
+      "bars": [
+        ["A3@0:marimba", "E4@1:pluck", "A4@2:pluck", "C5@3:rhodes"],
+        ["F3@0:marimba", "C4@1:pluck", "F4@2:pluck", "A4@3:rhodes"],
+        ["E3@0:marimba", "B3@1:pluck", "E4@2:pluck", "B4@3:rhodes"],
+        ["A3@0:marimba", "E4@1:pluck", "C5@2.5:rhodes"]
+      ]
+    },
+    {
+      "id": "perc",
+      "color": "ink",
+      "emitter": { "x": 530, "y": 54 },
+      "speed": 150,
+      "fanCenter": 1.5708,
+      "fanSpan": 0.45,
+      "zone": { "minX": 438, "maxX": 622, "minY": 90, "maxY": 696 },
+      "bars": [
+        ["wood@2:bumper"],
+        ["rim@1.5:bumper"],
+        ["wood@2:bumper"],
+        ["rim@3:bumper"]
+      ]
+    },
+    {
+      "id": "rh",
+      "color": "accent",
+      "emitter": { "x": 900, "y": 360 },
+      "fanCenter": -1.5708,
+      "fanSpan": 6.2832,
+      "chimeLen": 26,
+      "zone": { "minX": 625, "maxX": 1176, "minY": 24, "maxY": 696 },
+      "bars": [
+        ["E5@0:bell", "F5@1.5:pluck", "E5@2:bell", "C5@3:pluck"],
+        ["B4@0:bell", "C5@1.5:pluck", "A4@2.5:bell"],
+        ["E5@0:bell", "C5@1:pluck",   "B4@2:bell", "E5@3.5:pluck"],
+        ["A4@0:bell", "B4@1.5:pluck", "C5@2:bell", "E5@3:rhodes"],
+        ["A5@0:bell", "F5@1.5:pluck", "E5@2:bell", "C5@3:pluck", "E5@3.5:pluck"],
+        ["F5@0:bell", "E5@1:pluck",   "C5@2:bell", "A4@3:rhodes"],
+        ["B4@0:bell", "E5@1:pluck",   "F5@2:bell", "E5@3:pluck"],
+        ["C5@0:bell", "B4@1.5:pluck", "A4@2:bell"]
+      ]
+    }
+  ]
+}

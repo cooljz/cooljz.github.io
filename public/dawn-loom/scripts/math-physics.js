@@ -36,6 +36,9 @@
   }
 
   function computeChimeMidi(chime, scaleId, music) {
+    if (chime && typeof chime.fixedMidi === 'number' && Number.isFinite(chime.fixedMidi)) {
+      return clamp(Math.round(chime.fixedMidi), 24, 108);
+    }
     const m = music || DawnMusic;
     const len = segmentLength(chime);
     if (!m || typeof m.lengthToMidi !== 'function') {
@@ -97,9 +100,32 @@
     return marble;
   }
 
+  function getEmitterNextAngle(emitter) {
+    if (Array.isArray(emitter.angles) && emitter.angles.length > 0) {
+      const idx = (emitter.angleIdx || 0) % emitter.angles.length;
+      const val = emitter.angles[idx];
+      if (Number.isFinite(val)) return val;
+    }
+    return Number.isFinite(emitter.angle) ? emitter.angle : Math.PI / 2;
+  }
+
+  function getEmitterNextSpeed(emitter) {
+    if (Array.isArray(emitter.speeds) && emitter.speeds.length > 0) {
+      const idx = (emitter.angleIdx || 0) % emitter.speeds.length;
+      const val = emitter.speeds[idx];
+      if (Number.isFinite(val)) return val;
+    }
+    return Number.isFinite(emitter.speed) ? emitter.speed : 160;
+  }
+
   function spawnFromEmitter(state, emitter) {
-    const angle = Number.isFinite(emitter.angle) ? emitter.angle : Math.PI / 2;
-    const speed = Number.isFinite(emitter.speed) ? emitter.speed : 160;
+    const hasRatchet = Array.isArray(emitter.angles) && emitter.angles.length > 0;
+    const angle = getEmitterNextAngle(emitter);
+    const speed = getEmitterNextSpeed(emitter);
+    if (hasRatchet) {
+      emitter.angle = angle;
+      emitter.angleIdx = ((emitter.angleIdx || 0) + 1) % emitter.angles.length;
+    }
     const offset = 18;
     return createMarble(state, {
       x: emitter.x + Math.cos(angle) * offset,
@@ -278,10 +304,12 @@
           }
         }
 
-        // Air damping (very subtle so loops stay lively)
-        const drag = Math.pow(0.996, h * 60);
-        m.vx *= drag;
-        m.vy *= drag;
+        // Air damping (very subtle so loops stay lively; disabled in constant-speed noDrag mode)
+        if (!cfg.noDrag) {
+          const drag = Math.pow(0.996, h * 60);
+          m.vx *= drag;
+          m.vy *= drag;
+        }
 
         // Speed clamp
         const spd = Math.hypot(m.vx, m.vy);
@@ -361,10 +389,11 @@
               }
             }
           } else if (el.type === 'gate') {
+            if (m.gateCooldowns && m.gateCooldowns[el.id] > 0) continue;
             const ep = gateEndpoints(el);
             const hit = reflectFromSegment(m, ep.x1, ep.y1, ep.x2, ep.y2, GATE_HALF_THICKNESS, 0.85);
             if (hit) {
-              const blocked = (m.gateCooldowns && m.gateCooldowns[el.id]) || el.cooldown > 0;
+              const blocked = el.cooldown > 0;
               if (!blocked) {
                 el.state = el.state === 1 ? 0 : 1;
                 el.cooldown = 0.08;
@@ -436,6 +465,102 @@
     return { events };
   }
 
+  /**
+   * Predicts ghost marble paths and beat-marker dots from an emitter (or all emitters)
+   * without mutating the live world. Useful for live trajectory & beat-grid previews.
+   */
+  function predictTrajectories(elements, config, opts) {
+    const cfg = config || {};
+    const options = opts || {};
+    const bpm = clamp(Number(cfg.bpm) || 100, 40, 220);
+    const durationSec = clamp(Number(options.durationSec) || 2.2, 0.4, 5.0);
+    const eighthSec = 60 / bpm / 2;
+    const dt = 1 / 60;
+    const steps = Math.round(durationSec / dt);
+
+    const targets = options.emitterId
+      ? elements.filter((e) => e.type === 'emitter' && e.id === options.emitterId)
+      : elements.filter((e) => e.type === 'emitter');
+
+    const paths = [];
+    for (const em of targets) {
+      const hasRatchet = Array.isArray(em.angles) && em.angles.length > 0;
+      const spokeCount = hasRatchet ? Math.min(em.angles.length, options.maxSpokes || 8) : 1;
+      const startIdx = hasRatchet ? (em.angleIdx || 0) % em.angles.length : 0;
+
+      for (let k = 0; k < spokeCount; k += 1) {
+        const idx = hasRatchet ? (startIdx + k) % em.angles.length : 0;
+        const angle = hasRatchet && Number.isFinite(em.angles[idx])
+          ? em.angles[idx]
+          : (Number.isFinite(em.angle) ? em.angle : Math.PI / 2);
+        const speed = Array.isArray(em.speeds) && Number.isFinite(em.speeds[idx])
+          ? em.speeds[idx]
+          : (Number.isFinite(em.speed) ? em.speed : 160);
+
+        const simWorld = {
+          elements: JSON.parse(JSON.stringify(elements)),
+          marbles: [],
+          time: 0,
+          nextMarbleId: 1,
+        };
+        const offset = 18;
+        createMarble(simWorld, {
+          x: em.x + Math.cos(angle) * offset,
+          y: em.y + Math.sin(angle) * offset,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          color: em.color || 'accent',
+        });
+
+        const points = [{ x: simWorld.marbles[0].x, y: simWorld.marbles[0].y, t: 0 }];
+        const beats = [];
+        const hits = [];
+        let nextBeatIdx = 1;
+
+        for (let i = 0; i < steps; i += 1) {
+          const res = stepWorld(simWorld, dt, {
+            bpm,
+            gravity: cfg.gravity,
+            scaleId: cfg.scaleId,
+            noDrag: cfg.noDrag,
+            music: cfg.music || DawnMusic,
+            disableEmitters: true,
+          });
+          for (const ev of res.events) {
+            if (ev.kind === 'chime' || ev.kind === 'bumper') {
+              hits.push({ x: ev.x, y: ev.y, t: simWorld.time, kind: ev.kind });
+            }
+          }
+          if (simWorld.marbles.length === 0) break;
+          const m = simWorld.marbles[0];
+          if (i % 2 === 1) {
+            points.push({ x: m.x, y: m.y, t: simWorld.time });
+          }
+          while (simWorld.time >= nextBeatIdx * eighthSec - dt * 0.5) {
+            beats.push({
+              x: m.x,
+              y: m.y,
+              t: simWorld.time,
+              major: nextBeatIdx % 2 === 0,
+              index: nextBeatIdx,
+            });
+            nextBeatIdx += 1;
+          }
+        }
+
+        paths.push({
+          emitterId: em.id,
+          color: em.color || 'accent',
+          primary: k === 0,
+          points,
+          beats,
+          hits,
+        });
+      }
+    }
+    return paths;
+  }
+
   return {
     WORLD_WIDTH,
     WORLD_HEIGHT,
@@ -446,8 +571,11 @@
     segmentLength,
     computeChimeMidi,
     gateEndpoints,
+    getEmitterNextAngle,
+    getEmitterNextSpeed,
     createMarble,
     spawnFromEmitter,
     stepWorld,
+    predictTrajectories,
   };
 });

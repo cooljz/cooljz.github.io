@@ -23,6 +23,7 @@ test('every non-blank preset produces rich musical events with bounded marbles a
 			const res = DawnPhysics.stepWorld(state, 1 / 60, {
 				bpm: scene.bpm,
 				gravity: scene.gravity,
+				noDrag: Boolean(scene.noDrag),
 				scaleId: scene.scaleId,
 			});
 			maxMarbles = Math.max(maxMarbles, state.marbles.length);
@@ -58,4 +59,22 @@ test('serializeScene / deserializeScene round-trips cleanly and rejects malforme
 	assert.equal(DawnPresets.deserializeScene(''), null);
 	assert.equal(DawnPresets.deserializeScene('!!!not-base64!!!'), null);
 	assert.equal(DawnPresets.deserializeScene('e30='), null);
+});
+
+test('serializeScene / deserializeScene preserves ratchet angles, speeds, accum, fixedMidi, and noDrag', () => {
+	const original = DawnPresets.getPreset('canon-d-major');
+	const encoded = DawnPresets.serializeScene(original);
+	const decoded = DawnPresets.deserializeScene(encoded);
+
+	assert.ok(decoded, 'decoded ratchet scene should not be null');
+	assert.equal(decoded.noDrag, true);
+	assert.equal(decoded.elements.length, original.elements.length);
+	const origEm = original.elements.find((e) => e.type === 'emitter');
+	const decEm = decoded.elements.find((e) => e.type === 'emitter');
+	assert.deepEqual(decEm.angles, origEm.angles);
+	assert.deepEqual(decEm.speeds, origEm.speeds);
+	assert.equal(decEm.accum, origEm.accum);
+	const origCh = original.elements.find((e) => e.type === 'chime');
+	const decCh = decoded.elements.find((e) => e.type === 'chime');
+	assert.equal(decCh.fixedMidi, origCh.fixedMidi);
 });

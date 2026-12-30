@@ -201,6 +201,11 @@
     }
     ctx.restore();
 
+    // Draw predicted trajectories & beat-grid dots (behind elements so chimes stay crisp)
+    if (ui.trajectories && ui.trajectories.length > 0) {
+      drawTrajectories(ctx, ui.trajectories, pal);
+    }
+
     // Draw acoustic ripples
     if (ui.ripples) {
       for (const rp of ui.ripples) {
@@ -424,18 +429,80 @@
       const midi = DawnPhysics.computeChimeMidi(el, scaleId, DawnMusic);
       const name = DawnMusic.midiToName(midi);
       const vLabel = (VOICE_META[el.voice] || VOICE_META.marimba).label;
-      drawTag(ctx, (el.x1 + el.x2) / 2, (el.y1 + el.y2) / 2 - 20, `${name} · ${vLabel}`, pal, col);
+      const lockSuffix = typeof el.fixedMidi === 'number' && Number.isFinite(el.fixedMidi) ? ' · 锁音' : '';
+      drawTag(ctx, (el.x1 + el.x2) / 2, (el.y1 + el.y2) / 2 - 20, `${name} · ${vLabel}${lockSuffix}`, pal, col);
     }
     ctx.restore();
   }
 
+  function drawTrajectories(ctx, trajectories, pal) {
+    for (const tr of trajectories) {
+      if (!tr.points || tr.points.length < 2) continue;
+      const col = colorForTag(tr.color, pal);
+      ctx.save();
+      ctx.strokeStyle = col;
+      ctx.globalAlpha = tr.primary ? 0.36 : 0.14;
+      ctx.lineWidth = tr.primary ? 1.8 : 1.1;
+      ctx.setLineDash([5, 6]);
+      ctx.beginPath();
+      ctx.moveTo(tr.points[0].x, tr.points[0].y);
+      for (let i = 1; i < tr.points.length; i += 1) {
+        ctx.lineTo(tr.points[i].x, tr.points[i].y);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Beat markers along predicted path (major ring = 1 beat, minor dot = 1/2 beat)
+      if (tr.beats && tr.primary) {
+        for (const b of tr.beats) {
+          ctx.globalAlpha = b.major ? 0.65 : 0.38;
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, b.major ? 3.2 : 2.0, 0, Math.PI * 2);
+          ctx.fill();
+          if (b.major) {
+            ctx.strokeStyle = col;
+            ctx.lineWidth = 1.2;
+            ctx.globalAlpha = 0.42;
+            ctx.beginPath();
+            ctx.arc(b.x, b.y, 6.2, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+      }
+      ctx.restore();
+    }
+  }
+
   function drawEmitter(ctx, el, pal, selected, hovered) {
     const col = colorForTag(el.color, pal);
-    const angle = Number.isFinite(el.angle) ? el.angle : Math.PI / 2;
+    const hasRatchet = Array.isArray(el.angles) && el.angles.length > 1;
+    const nextIdx = hasRatchet ? (el.angleIdx || 0) % el.angles.length : 0;
+    const angle = hasRatchet && Number.isFinite(el.angles[nextIdx])
+      ? el.angles[nextIdx]
+      : (Number.isFinite(el.angle) ? el.angle : Math.PI / 2);
     const pulse = el.energy || 0;
 
     ctx.save();
     ctx.translate(el.x, el.y);
+
+    // Ratchet multi-spoke guide ticks
+    if (hasRatchet) {
+      for (let i = 0; i < el.angles.length; i += 1) {
+        const a = el.angles[i];
+        if (!Number.isFinite(a)) continue;
+        const isNext = i === nextIdx;
+        ctx.save();
+        ctx.strokeStyle = isNext ? col : pal.inkFaint;
+        ctx.globalAlpha = isNext ? 0.72 : 0.32;
+        ctx.lineWidth = isNext ? 2 : 1.1;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * 14, Math.sin(a) * 14);
+        ctx.lineTo(Math.cos(a) * (isNext ? 31 : 27), Math.sin(a) * (isNext ? 31 : 27));
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
 
     // Direction barrel
     ctx.rotate(angle);

@@ -146,6 +146,14 @@
               <input type="checkbox" id="ctrlGlow" checked>
               <span>柔和晨昏光晕</span>
             </label>
+            <label class="check-label">
+              <input type="checkbox" id="ctrlTrajectory">
+              <span>弹道与节拍预测</span>
+            </label>
+            <label class="check-label">
+              <input type="checkbox" id="ctrlNoDrag">
+              <span>恒速无阻力 (节拍标尺)</span>
+            </label>
           </div>
         </div>
 
@@ -195,11 +203,11 @@
         <div class="help-grid">
           <div class="help-item">
             <span class="help-sym" aria-hidden="true">╱</span>
-            <div><strong>琴键 (C)</strong><p>拖拽绘制，拖动两端可实时改变长度与音高，选中后可切换音色。</p></div>
+            <div><strong>琴键 (C)</strong><p>拖拽绘制，拖动两端调音高；选中后可切换音色，或「锁定音高」自由缩长度并支持半音。</p></div>
           </div>
           <div class="help-item">
             <span class="help-sym" aria-hidden="true">◉</span>
-            <div><strong>欧几里得发射器 (E)</strong><p>按 pulses / steps 均匀分配节拍；悬停或选中后滚轮微调发射角度。</p></div>
+            <div><strong>欧几里得 / 棘轮发射器 (E)</strong><p>支持欧几里得节拍与 2/4/8 通道棘轮扇形轮询；右侧可开启「弹道与节拍预测」辅助对拍。</p></div>
           </div>
           <div class="help-item">
             <span class="help-sym" aria-hidden="true">⟋</span>

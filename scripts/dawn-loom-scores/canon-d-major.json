@@ -1,0 +1,60 @@
+{
+  "id": "canon-d-major",
+  "name": "D大调卡农",
+  "subtitle": "16小节双段变奏 × 正宗D大调半音 × 棘轮扇形织机",
+  "bpm": 100,
+  "beatsPerBar": 2,
+  "scaleId": "lydian",
+  "reverb": 0.44,
+  "defaultVoice": "rhodes",
+  "leadSec": 0.42,
+  "speed": 215,
+  "tracks": [
+    {
+      "id": "lh",
+      "color": "signal",
+      "emitter": { "x": 255, "y": 360 },
+      "fanCenter": -1.5708,
+      "fanSpan": 6.2832,
+      "chimeLen": 28,
+      "zone": { "minX": 24, "maxX": 495, "minY": 24, "maxY": 696 },
+      "bars": [
+        ["D3@0:marimba",  "A3@0.5:rhodes",  "D4@1.0:rhodes",  "F#4@1.5:rhodes"],
+        ["A3@0:marimba",  "E4@0.5:rhodes",  "A4@1.0:rhodes",  "C#5@1.5:rhodes"],
+        ["B3@0:marimba",  "F#4@0.5:rhodes", "B4@1.0:rhodes",  "D5@1.5:rhodes"],
+        ["F#3@0:marimba", "C#4@0.5:rhodes", "F#4@1.0:rhodes", "A4@1.5:rhodes"],
+        ["G3@0:marimba",  "D4@0.5:rhodes",  "G4@1.0:rhodes",  "B4@1.5:rhodes"],
+        ["D3@0:marimba",  "A3@0.5:rhodes",  "D4@1.0:rhodes",  "F#4@1.5:rhodes"],
+        ["G3@0:marimba",  "D4@0.5:rhodes",  "G4@1.0:rhodes",  "B4@1.5:rhodes"],
+        ["A3@0:marimba",  "E4@0.5:rhodes",  "A4@1.0:rhodes",  "C#5@1.5:rhodes"]
+      ]
+    },
+    {
+      "id": "rh",
+      "color": "accent",
+      "emitter": { "x": 850, "y": 360 },
+      "fanCenter": -1.5708,
+      "fanSpan": 6.2832,
+      "chimeLen": 24,
+      "zone": { "minX": 510, "maxX": 1176, "minY": 24, "maxY": 696 },
+      "bars": [
+        ["F#5@0:bell", "A5@1.0:rhodes"],
+        ["E5@0:bell",  "A5@1.0:rhodes"],
+        ["D5@0:bell",  "F#5@1.0:rhodes"],
+        ["C#5@0:bell", "F#5@1.0:rhodes"],
+        ["B4@0:bell",  "D5@1.0:rhodes"],
+        ["A4@0:bell",  "D5@1.0:rhodes"],
+        ["B4@0:bell",  "G5@1.0:rhodes"],
+        ["C#5@0:bell", "E5@1.0:rhodes", "A5@1.5:pluck"],
+        ["F#5@0:bell", "D5@0.5:pluck",  "E5@1.0:bell",  "F#5@1.5:pluck"],
+        ["E5@0:bell",  "C#5@0.5:pluck", "D5@1.0:bell",  "E5@1.5:pluck"],
+        ["D5@0:bell",  "B4@0.5:pluck",  "C#5@1.0:bell", "D5@1.5:pluck"],
+        ["C#5@0:bell", "A4@0.5:pluck",  "B4@1.0:bell",  "C#5@1.5:pluck"],
+        ["B4@0:bell",  "G4@0.5:pluck",  "A4@1.0:bell",  "B4@1.5:pluck"],
+        ["A4@0:bell",  "F#4@0.5:pluck", "A4@1.0:bell",  "D5@1.5:pluck"],
+        ["G5@0:bell",  "F#5@0.5:pluck", "E5@1.0:bell",  "D5@1.5:pluck"],
+        ["E5@0:bell",  "D5@0.5:pluck",  "C#5@1.0:bell", "E5@1.5:pluck"]
+      ]
+    }
+  ]
+}

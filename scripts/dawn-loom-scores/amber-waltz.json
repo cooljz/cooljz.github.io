@@ -1,0 +1,60 @@
+{
+  "id": "amber-waltz",
+  "name": "琥珀圆舞曲",
+  "subtitle": "G小调 3/4 拍 × 16小节旋转木马圆舞曲 × 半音导音解决",
+  "bpm": 124,
+  "beatsPerBar": 3,
+  "scaleId": "dorian",
+  "reverb": 0.46,
+  "defaultVoice": "rhodes",
+  "leadSec": 0.40,
+  "speed": 195,
+  "tracks": [
+    {
+      "id": "lh",
+      "color": "signal",
+      "emitter": { "x": 255, "y": 360 },
+      "fanCenter": -1.5708,
+      "fanSpan": 6.2832,
+      "chimeLen": 26,
+      "zone": { "minX": 24, "maxX": 495, "minY": 24, "maxY": 696 },
+      "bars": [
+        ["G3@0:marimba",  "D4@1:rhodes",  "Bb4@2:pluck"],
+        ["C3@0:marimba",  "G3@1:rhodes",  "Eb4@2:pluck"],
+        ["F3@0:marimba",  "C4@1:rhodes",  "Eb4@2:pluck"],
+        ["Bb3@0:marimba", "D4@1:rhodes",  "A4@2:pluck"],
+        ["Eb3@0:marimba", "Bb3@1:rhodes", "G4@2:pluck"],
+        ["C3@0:marimba",  "G3@1:rhodes",  "Bb4@2:pluck"],
+        ["D3@0:marimba",  "A3@1:rhodes",  "F#4@2:pluck"],
+        ["G3@0:marimba",  "D4@1:rhodes",  "Bb4@2:pluck"]
+      ]
+    },
+    {
+      "id": "rh",
+      "color": "accent",
+      "emitter": { "x": 850, "y": 360 },
+      "fanCenter": -1.5708,
+      "fanSpan": 6.2832,
+      "chimeLen": 24,
+      "zone": { "minX": 510, "maxX": 1176, "minY": 24, "maxY": 696 },
+      "bars": [
+        ["D5@0:bell",  "Bb4@1.5:rhodes", "D5@2.5:pluck"],
+        ["Eb5@0:bell", "G5@1:rhodes",    "Eb5@2:bell"],
+        ["C5@0:bell",  "A4@1.5:rhodes",  "C5@2.5:pluck"],
+        ["D5@0:bell",  "F5@1:rhodes",    "D5@2:bell"],
+        ["G5@0:bell",  "F5@1:rhodes",    "Eb5@2:bell"],
+        ["D5@0:bell",  "C5@1.5:rhodes",  "Bb4@2.5:pluck"],
+        ["A4@0:bell",  "C5@1:rhodes",    "F#5@2:bell"],
+        ["G5@0:bell",  "D5@2:rhodes"],
+        ["Bb5@0:bell", "A5@1:rhodes",    "G5@2:bell"],
+        ["G5@0:bell",  "Eb5@1.5:rhodes", "G5@2.5:pluck"],
+        ["A5@0:bell",  "G5@1:rhodes",    "F5@2:bell"],
+        ["F5@0:bell",  "D5@1.5:rhodes",  "F5@2.5:pluck"],
+        ["G5@0:bell",  "Bb5@1:rhodes",   "G5@2:bell"],
+        ["Eb5@0:bell", "C5@1.5:rhodes",  "Eb5@2.5:pluck"],
+        ["D5@0:bell",  "F#5@1:rhodes",   "A5@2:bell"],
+        ["G5@0:bell",  "D5@1.5:rhodes",  "Bb4@2.5:pluck"]
+      ]
+    }
+  ]
+}

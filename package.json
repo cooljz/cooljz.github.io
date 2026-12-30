@@ -15,6 +15,7 @@
     "import:repo": "node scripts/import-github-repo.mjs",
     "check:content": "node scripts/check-content.mjs",
     "test:dawn-loom": "node --test tests/dawn-loom/*.test.mjs",
+    "loom:compose": "node scripts/compose-loom.mjs",
     "verify": "npm run check:content && npm run test:dawn-loom && npm run build"
   },
   "dependencies": {
