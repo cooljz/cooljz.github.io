@@ -60,8 +60,9 @@ adb shell dumpsys activity processes com.google.android.gm
 # 4. Doze 电池优化白名单
 adb shell dumpsys deviceidle whitelist
 
-# 5. HyperOS PowerKeeper 省电策略（miuiAuto vs noRestrict）
+# 5. HyperOS PowerKeeper 省电策略（miuiAuto vs noRestrict）与 Greezer 免冻名单
 adb shell dumpsys activity service com.miui.powerkeeper
+adb shell settings get system MILLET_NO_RESTRICT_APP
 
 # 6. HyperOS 墓碑（Greezer / Aurogon）冻结与解冻历史
 adb shell dumpsys greezer
@@ -87,24 +88,33 @@ adb shell dumpsys notification
 
 ## 那个更扎眼的发现：连 Google Play 服务本身也在被冻结
 
-顺手拉 `dumpsys greezer` 时，看到了比 Gmail 被限更魔幻的一幕。
+顺手拉 `dumpsys greezer` 与 `Settings.System` 时，看到了比 Gmail 被限更深的一层结构问题。
 
-`com.google.android.gms`（Google Play 服务）本身已经在系统 Doze 白名单里，`RUN_ANY_IN_BACKGROUND` 和自启动也都是允许状态，国行 HyperOS 甚至在「应用信息」界面直接隐藏了它的省电策略入口，不让用户修改。但息屏且未充电时，HyperOS 的 Aurogon 墓碑依然在以 5 秒为周期反复冻结 `uid=10188`——包括维持 FCM 长连接的 `GcmService` 进程。<Sidenote label="2">时间戳可以精确对齐到毫秒：一次广播解冻 GMS 仅 9 毫秒后，<code>GcmService</code> 就检测到 <code>mtalk.google.com:5228</code> 断开（<code>ERR_IO_FIN</code>）；仅仅 5 秒后 Aurogon 再次冻结进程，直接打断重连，让 FCM 长连接整整离线了 979 秒。</Sidenote>
+`com.google.android.gms`（Google Play 服务）本身已经躺在 AOSP Doze 白名单里，系统表里也存在 `power_proc_white_list=com.google.android.gms.persistent` 和 `cloud_network_priority_whitelist` 放行，国行 HyperOS 甚至在「应用信息」界面直接隐藏了它的省电策略入口。但息屏且未充电时，HyperOS 的 Aurogon 墓碑依然在以 5 秒为周期反复冻结 `uid=10188`——包括维持 FCM 长连接的 `GcmService` 进程。<Sidenote label="2">时间戳可以精确对齐到毫秒：一次广播解冻 GMS 仅 9 毫秒后，<code>GcmService</code> 就检测到 <code>mtalk.google.com:5228</code> 断开（<code>ERR_IO_FIN</code>）；仅仅 5 秒后 Aurogon 再次冻结进程，直接打断重连，让 FCM 长连接整整离线了 979 秒。</Sidenote>
 
-更耐人寻味的是，在 PowerKeeper 日志里还能看到系统定期把 `com.google.android.gsf` 当作“耗电异常”上报给手机管家。
+追查原因后发现，**AOSP Doze 白名单、电源进程白名单和 Greezer 免冻名单在 HyperOS 里根本不是同一张表**：
+
+- `Greezer` 判定免冻结依赖的是 `Settings.System` 里的隐藏键 `MILLET_NO_RESTRICT_APP`；
+- 实机读取该键后，里面的包名与 PowerKeeper 中设为「无限制」的第三方应用精确一一对应（刚在 UI 里给 Gmail 和 Clash Meta 设完“无限制”，系统立刻把它们写了进去），**唯独没有 `com.google.android.gms`**；
+- 因为 UI 隐藏了 GMS 的省电选项，即使手工把 GMS 塞进该键，只要后续在系统设置里调整任意其他应用的省电策略，PowerKeeper 仍会按自身策略库全量重写 `MILLET_NO_RESTRICT_APP`。
+
+在 PowerKeeper 日志里还能看到系统定期把 `com.google.android.gsf` 与 `com.android.vending`（Play 商店）当作“耗电异常”上报给手机管家。但这背后并不只是厂商对 MiPush 的偏心，还有一个很现实的工程动因：**面向绝大多数没有挂载代理的国行用户，放任 GMS 在连不上 Google 服务器的网络下持续重试、拉起 `AlarmManager` 定时唤醒，确实会导致严重的无效待机耗电**。厂商索性在底层做了防御性围堵，只是这套逻辑没有感知“设备是否挂载了有效代理/VPN”的能力，于是把正常使用海外生态的用户一并误伤了。<Sidenote label="3">社区对部分 HyperOS 版本的逆向还提到更显式的 GMS 限制路径（如 <code>mGmsLimitEnabled</code>、<code>gms_wall</code> 及以 Play 商店省电策略联动控制等）。本机 HyperOS 1（Android 13）的 <code>dumpsys greezer</code> 仅显式暴露了 <code>AurogonImmobulusMode</code>，具体开关名称与行为因 HyperOS 版本而异。</Sidenote>
 
 <Callout type="note" title="关于充电测试与拔线息屏的边界说明">
-	上面 1.6 秒送达的验证是在连接电脑 USB（充电状态）下完成的，充电时 HyperOS 墓碑不会冻结进程。日常使用如果发现「拔线且长时间息屏后」仍有 10 分钟以上延迟，问题往往就在两处：一是 Aurogon 息屏冻结 GMS，二是代理节点或 NAT 对 <code>mtalk.google.com:5228</code> 长连接的空闲超时。若日常延迟可接受，不建议盲目关闭全局墓碑。
+	上面 1.6 秒送达的验证是在连接电脑 USB（充电状态）下完成的，充电时 HyperOS 墓碑不会冻结进程。日常使用如果发现「拔线且长时间息屏后」仍有 10 分钟以上延迟，问题往往就在两处：一是 GMS 不在 <code>MILLET_NO_RESTRICT_APP</code> 中导致息屏被反复冻结，二是代理节点或 NAT 对 <code>mtalk.google.com:5228</code> 长连接的空闲超时。建议先按日常拔线场景观察一两天，确认有体感延迟再决定是否进一步干预。
 </Callout>
 
 ## 国行手机这么激进的杀进程策略，到底有没有必要？
 
 回到最初的问题：国行 ROM 搞出这么一套层层加码的杀后台和墓碑机制，到底有没有必要？
 
-结论是分裂的：**对国产 App 生态来说，无奈但有必要；对依赖 FCM 的海外生态和基础服务来说，属于典型的过度管控与误伤。**
+结论是分裂的：**对国产 App 生态与无代理默认环境来说，无奈但有现实必要性；对挂了代理、依赖 FCM 的海外生态来说，则属于缺乏场景感知的过度管控与误伤。**
 
-第一，**它的现实成因在于国内缺少统一的推送底座**。海外 Android 围绕 Google Play 审核和统一的 FCM 推送运转——App 退到后台可以安心交出进程，来消息时由唯一的系统长连接唤醒即可。而国内长期没有这样一套所有厂商和 App 共同遵守的底层基础设施（各家推各自的 MiPush、HMS、OPush，大量商业 App 又想跨厂商保活、互相链式唤醒、后台采集数据或预加载广告）。如果国行 ROM 像原生 Pixel 一样宽松，普通用户装几十个国产 App 后，待机一晚掉电和后台卡顿几乎是必然的。默认收紧普通应用的后台权限，在“续航流畅”与“后台自由”的权衡里确实有现实防线的作用。
+第一，**它的成因在于国内缺少统一的推送底座，且默认网络直连不到 GMS**。海外 Android 围绕 Google Play 审核和统一的 FCM 推送运转——App 退到后台可以安心交出进程，来消息时由唯一的系统长连接唤醒即可。而国内长期没有这样一套所有厂商和 App 共同遵守的底座（各家推各自的 MiPush、HMS、OPush，大量商业 App 又想跨厂商保活、互相链式唤醒、后台采集数据或预加载广告），再加上无代理环境下 GMS 联网失败死循环的耗电风险，如果国行 ROM 像原生 Pixel 一样宽松，普通用户装几十个国产 App 后，待机续航和流畅度几乎必然崩盘。默认收紧普通应用的后台权限，在“续航流畅”与“后台自由”的权衡里确实有现实防线的作用。
 
-第二，**真正让体验变差的是“叠床架屋、不透明、白名单偏心”**。Android 13 自身已经有 Doze、App Standby、原生冻结和后台启动限制；国行 ROM 又在上面叠加了自启动、PowerKeeper 场景控制、Greezer 墓碑和 SmartPower 多层管控，开关散落且互不透明，普通用户很难靠肉眼判断卡在哪一层。更糟的是，系统对微信和自家推送渠道一路绿灯，却把 Gmail、X、Instagram 这类标准走 FCM 的海外应用当普通第三方 App 一刀切压死，甚至连 GMS 这种系统级通信底座都照冻不误。
+第二，**真正让体验变差的是“叠床架屋、白名单割裂、缺少显式开关”**。Android 13 自身已经有 Doze、App Standby、原生冻结和后台启动限制；国行 ROM 又在上面叠加了自启动、PowerKeeper 场景控制、Greezer 墓碑和 SmartPower 多层管控，且各层白名单互不相通，普通用户很难靠肉眼判断卡在哪一层。更糟的是，系统对微信和自家推送渠道一路绿灯，却把 Gmail、X、Instagram 这类标准走 FCM 的海外应用默认压死，也拒绝在 UI 上给需要用 GMS 的用户留一个明确放行入口。
 
-归根结底，这是用粗暴的“全员有罪推定 + 统一冻结”，去填国内缺少统一推送生态的坑。对同时重度使用海外服务和代理工具的国行用户而言，与其等系统变聪明，不如养成一个固定习惯：凡是依赖推送或常驻通道的核心应用（邮件、即时通讯、代理客户端），装完第一步就手动放进「**省电策略：无限制 + 开启自启动**」白名单。
+因此，对同时重度使用海外服务和代理工具的国行用户，应对路径其实分两层：
+
+1. **基础动作（绝大多数人先做到这一步即可）**：凡是依赖推送或常驻通道的核心应用（邮件、即时通讯、代理客户端），装完第一步就手动放进「**省电策略：无限制 + 开启自启动**」白名单，先把应用自身被拦死的问题解决掉。
+2. **进阶兜底（仅当拔线息屏后 GMS 冻结导致明显漏推时）**：仅靠 UI 白名单确实保不住 GMS 本身，但也不必在“忍受漏推”和“解 BL 锁刷国际版 / 类原生 ROM（伴随 TEE、Play Integrity 与银行类 App 折腾成本）”之间二选一。开源社区已有基于 **Shizuku** 的免 Root 守护思路（如 `hyperos-fcm-fix`、`FCMGuard-HyperOS` 等），通过持续回补 `MILLET_NO_RESTRICT_APP` 中的 GMS、补写广播放行以及按“先解冻再重连”的顺序维护长连接来绕开残缺的系统 UI。不过在确认拔线息屏真的影响日常使用之前，没必要先多挂一个常驻守护进程。
