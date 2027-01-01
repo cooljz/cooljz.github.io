@@ -1,0 +1,110 @@
+---
+title: "一次 Gmail 漏推排查，以及国行手机为什么如此激进地杀后台"
+description: "在国行 HyperOS 上用只读 ADB 定位 Gmail 收不到新邮件通知的四层拦截链路、修复步骤与排查命令，并从推送生态的角度拆解国行激进后台管控的必要性与误伤。"
+pubDate: 2027-01-01
+kind: "note"
+epistemic: "verified"
+tags: ["android", "hyperos", "fcm", "adb", "debugging"]
+tocLabels:
+  - "问题现场与四层拦截"
+  - "排查命令与修复"
+  - "连 GMS 也在被冻结"
+  - "激进杀后台有必要吗"
+draft: false
+---
+
+import Callout from '../../components/mdx/Callout.astro';
+import MetricStrip from '../../components/mdx/MetricStrip.astro';
+import Sidenote from '../../components/mdx/Sidenote.astro';
+
+最近主力机（小米 12X，国行 HyperOS / Android 13）上的 Gmail 几乎收不到新邮件通知。通知权限、渠道铃声、勿扰模式、系统全局自动同步和代理链路肉眼看全都是正常的——偏偏邮件来了毫无动静。
+
+把手机连上电脑做了一轮只读 ADB 排查后，很快把问题修通了。更重要的是，顺着日志往下挖，能非常直观地看到国行 Android 在原生系统之上到底叠了多少层后台管控，也顺带回答了一个常被争论的问题：国行手机这么激进的杀进程策略，究竟有没有必要？
+
+<MetricStrip
+	items={[
+		{ label: '修复前推送延迟', value: '12–78', unit: '分钟', tone: 'accent', note: 'FCM 广播多返回 Result: 0' },
+		{ label: '修复后息屏送达', value: '1.6', unit: '秒', tone: 'signal', note: 'pri=HIGH 推送 Result: -1' },
+		{ label: '后台同步耗时', value: '3.1', unit: '秒', tone: 'signal', note: '异常时曾卡顿至 71 秒' },
+		{ label: '10 小时 GMS 断连', value: '46', unit: '次', note: '均报 ERR_IO_FIN，单次最长 16 分钟' },
+	]}
+/>
+
+## 问题现场：不是通知关了，而是四层后台管控同时拦住了推送
+
+Gmail 在 Android 上的新邮件提醒依赖一条很标准的链路：云端经由 FCM（Firebase Cloud Messaging）长连接向设备下发推送 → 系统唤醒 Gmail 进程 → 触发 `gmail-ls` 后台同步拉取新邮件 → 调用 `NotificationManager` 弹出通知。
+
+实机 `dumpsys` 结果显示，通知权限、渠道重要度和网络出口都没有问题，真正把链路掐断的是叠在 Gmail 身上的四层后台限制：
+
+1. **Android 后台严格受限**：`cmd appops get com.google.android.gm` 中 `RUN_ANY_IN_BACKGROUND` 为 `ignore`，进程表直接标记为 `backgroundRestricted=true`，系统会拦截其后台 SyncAdapter 与任务调度。
+2. **HyperOS 自启动关闭**：`MIUIOP(10008)` 为 `ignore`，日志记录系统数小时前刚刚拦截过一次自启动。<Sidenote label="1">在 MIUI / HyperOS 的 AppOps 编码中，<code>MIUIOP(10008)</code> 对应应用管理里的「自启动」权限；它关闭时，即使 FCM 发来高优先级广播，系统也会阻止冷启动或后台拉起。</Sidenote>
+3. **PowerKeeper 省电策略与 Doze 白名单缺失**：Gmail 处于默认的 `miuiAuto`（智能省电）且不在 `deviceidle whitelist` 里，切到后台 30–40 秒即被墓碑（Millet / Greezer）冻结。
+4. **账号单项同步容易误判**：系统「设置 → 账号与同步 → Google」列表上显示的「上次同步时间」，汇总的是联系人、People 等其他服务的时间；即便列表显示刚刚同步过，点进单个账号后，里面的「Gmail（`gmail-ls`）」单项开关仍可能是关闭状态。
+
+在 `GcmService` 的诊断记录里，这些限制的后果一目了然：当天多条推给 Gmail（甚至包含 `pri=HIGH` 高优先级）的 FCM 消息，广播结果全部是 `Result: 0`、`Root Cause: APP_STOPPED_OR_CRASHED`，延迟动辄十几分钟到一个多小时。
+
+## 怎么查、怎么修：一份可复用的只读 ADB 排查清单
+
+如果你在国行 Android 上遇到 Gmail、WhatsApp、X、Instagram 等依赖 FCM 的应用收不到推送，可以用下面这组纯只读命令逐层定位（把包名换成目标应用即可）：
+
+```bash
+# 1. 通知权限、安装与停止状态
+adb shell dumpsys package com.google.android.gm
+
+# 2. AppOps（重点看 POST_NOTIFICATION / RUN_ANY_IN_BACKGROUND / MIUIOP(10008)）
+adb shell cmd appops get com.google.android.gm
+
+# 3. 进程是否被标为 backgroundRestricted=true
+adb shell dumpsys activity processes com.google.android.gm
+
+# 4. Doze 电池优化白名单
+adb shell dumpsys deviceidle whitelist
+
+# 5. HyperOS PowerKeeper 省电策略（miuiAuto vs noRestrict）
+adb shell dumpsys activity service com.miui.powerkeeper
+
+# 6. HyperOS 墓碑（Greezer / Aurogon）冻结与解冻历史
+adb shell dumpsys greezer
+
+# 7. FCM / GCM 长连接状态、断连日志与推送拒收原因
+adb shell dumpsys activity service com.google.android.gms/.gcm.GcmService
+
+# 8. Android 自动同步状态与各账号 gmail-ls 历史
+adb shell dumpsys content
+
+# 9. 通知渠道重要度、勿扰模式与实际发送/拦截计数
+adb shell dumpsys notification
+```
+
+修复并不需要用 ADB 改系统底层，直接在手机端完成两处设置即可：
+
+- **目标应用（Gmail）**：进入系统「应用管理 → Gmail」，开启**自启动**，将**省电策略**改为**无限制**；同时点进「账号与同步 → Google → 目标账号」确认开启了「Gmail」同步，并在 Gmail 应用内核对收件箱/标签通知已开启。
+- **代理应用**：将实际接管 VPN 的代理客户端（本机为 Clash Meta）同样设为**省电策略：无限制**并开启**自启动**，避免息屏后代理自身被限流或冻结。
+
+<Callout type="verified" title="修改后的实测验证">
+	把 Gmail 的省电策略改为「无限制」并开启自启动后，ADB 复核显示 <code>RUN_ANY_IN_BACKGROUND</code> 变为 <code>allow</code>、<code>backgroundRestricted</code> 解除、自动进入 Doze 白名单，同步优先级桶也从 10 升至豁免级 5。锁屏 1 分钟后发测试邮件，FCM 在 1.6 秒内送达（<code>Result: -1</code>），<code>gmail-ls</code> 在息屏下 3.1 秒完成同步，系统通知正常响铃弹出。
+</Callout>
+
+## 那个更扎眼的发现：连 Google Play 服务本身也在被冻结
+
+顺手拉 `dumpsys greezer` 时，看到了比 Gmail 被限更魔幻的一幕。
+
+`com.google.android.gms`（Google Play 服务）本身已经在系统 Doze 白名单里，`RUN_ANY_IN_BACKGROUND` 和自启动也都是允许状态，国行 HyperOS 甚至在「应用信息」界面直接隐藏了它的省电策略入口，不让用户修改。但息屏且未充电时，HyperOS 的 Aurogon 墓碑依然在以 5 秒为周期反复冻结 `uid=10188`——包括维持 FCM 长连接的 `GcmService` 进程。<Sidenote label="2">时间戳可以精确对齐到毫秒：一次广播解冻 GMS 仅 9 毫秒后，<code>GcmService</code> 就检测到 <code>mtalk.google.com:5228</code> 断开（<code>ERR_IO_FIN</code>）；仅仅 5 秒后 Aurogon 再次冻结进程，直接打断重连，让 FCM 长连接整整离线了 979 秒。</Sidenote>
+
+更耐人寻味的是，在 PowerKeeper 日志里还能看到系统定期把 `com.google.android.gsf` 当作“耗电异常”上报给手机管家。
+
+<Callout type="note" title="关于充电测试与拔线息屏的边界说明">
+	上面 1.6 秒送达的验证是在连接电脑 USB（充电状态）下完成的，充电时 HyperOS 墓碑不会冻结进程。日常使用如果发现「拔线且长时间息屏后」仍有 10 分钟以上延迟，问题往往就在两处：一是 Aurogon 息屏冻结 GMS，二是代理节点或 NAT 对 <code>mtalk.google.com:5228</code> 长连接的空闲超时。若日常延迟可接受，不建议盲目关闭全局墓碑。
+</Callout>
+
+## 国行手机这么激进的杀进程策略，到底有没有必要？
+
+回到最初的问题：国行 ROM 搞出这么一套层层加码的杀后台和墓碑机制，到底有没有必要？
+
+结论是分裂的：**对国产 App 生态来说，无奈但有必要；对依赖 FCM 的海外生态和基础服务来说，属于典型的过度管控与误伤。**
+
+第一，**它的现实成因在于国内缺少统一的推送底座**。海外 Android 围绕 Google Play 审核和统一的 FCM 推送运转——App 退到后台可以安心交出进程，来消息时由唯一的系统长连接唤醒即可。而国内长期没有这样一套所有厂商和 App 共同遵守的底层基础设施（各家推各自的 MiPush、HMS、OPush，大量商业 App 又想跨厂商保活、互相链式唤醒、后台采集数据或预加载广告）。如果国行 ROM 像原生 Pixel 一样宽松，普通用户装几十个国产 App 后，待机一晚掉电和后台卡顿几乎是必然的。默认收紧普通应用的后台权限，在“续航流畅”与“后台自由”的权衡里确实有现实防线的作用。
+
+第二，**真正让体验变差的是“叠床架屋、不透明、白名单偏心”**。Android 13 自身已经有 Doze、App Standby、原生冻结和后台启动限制；国行 ROM 又在上面叠加了自启动、PowerKeeper 场景控制、Greezer 墓碑和 SmartPower 多层管控，开关散落且互不透明，普通用户很难靠肉眼判断卡在哪一层。更糟的是，系统对微信和自家推送渠道一路绿灯，却把 Gmail、X、Instagram 这类标准走 FCM 的海外应用当普通第三方 App 一刀切压死，甚至连 GMS 这种系统级通信底座都照冻不误。
+
+归根结底，这是用粗暴的“全员有罪推定 + 统一冻结”，去填国内缺少统一推送生态的坑。对同时重度使用海外服务和代理工具的国行用户而言，与其等系统变聪明，不如养成一个固定习惯：凡是依赖推送或常驻通道的核心应用（邮件、即时通讯、代理客户端），装完第一步就手动放进「**省电策略：无限制 + 开启自启动**」白名单。
